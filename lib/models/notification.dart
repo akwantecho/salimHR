@@ -149,9 +149,18 @@ class AppNotification extends Equatable {
   /// approved/rejected result sent back to the requester).
   bool get isPendingInventoryRequest =>
       !isReplyOrDecision &&
+      rawType != 'inventory_purchased' &&
       (((rawType?.contains('inventory') ?? false) &&
               type != NotificationType.inventoryLow) ||
           data?['inventory_request_id'] != null);
+
+  /// True for a new maintenance request for the admin to follow up.
+  bool get isMaintenanceRequest =>
+      rawType == 'maintenance_request' ||
+      (!isReplyOrDecision &&
+          rawType != 'maintenance_status' &&
+          rawType != 'maintenance_assigned' &&
+          data?['maintenance_request_id'] != null);
 
   /// Copy with read status updated
   AppNotification markAsRead() => AppNotification(

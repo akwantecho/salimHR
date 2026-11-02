@@ -18,6 +18,7 @@ import '../../services/api_provider.dart';
 import '../app_state.dart';
 import '../i18n.dart';
 import '../ui/blocks.dart';
+import 'manager_requests_screens.dart';
 
 class LoginScreen extends StatefulWidget {
   final ValueChanged<UserRole> onRoleSelected;
@@ -797,14 +798,25 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                       notification.id,
                                     );
                                   }
-                                  // A new inventory request → open the
-                                  // approvals tab, where its items are listed.
-                                  if (widget.role == UserRole.manager &&
-                                      notification.isPendingInventoryRequest &&
-                                      context.mounted) {
-                                    final app = AppScope.of(context);
-                                    app.setTab(UserRole.manager, 1);
-                                    app.hideNotifications();
+                                  // A new inventory / maintenance request →
+                                  // open its list, with the details and the
+                                  // "تم الشراء" / "تمت الصيانة" button.
+                                  if (widget.role != UserRole.manager ||
+                                      !context.mounted) {
+                                    return;
+                                  }
+                                  final Widget? target =
+                                      notification.isPendingInventoryRequest
+                                          ? const ManagerInventoryRequestsScreen()
+                                          : notification.isMaintenanceRequest
+                                              ? const ManagerMaintenanceScreen()
+                                              : null;
+                                  if (target != null) {
+                                    Navigator.of(context).push(
+                                      PageRouteBuilder(
+                                        pageBuilder: (context, _, _) => target,
+                                      ),
+                                    );
                                   }
                                 },
                                 child: Dismissible(

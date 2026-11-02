@@ -18,6 +18,7 @@ import '../widgets/confirm_dialog.dart';
 import '../widgets/reason_prompt.dart';
 import 'ai_assistant_screen.dart';
 import 'daily_report_screen.dart';
+import 'manager_requests_screens.dart';
 import 'reception_screens.dart'
     show
         ReceptionNotifyScreen,
@@ -375,6 +376,38 @@ class _ManagerHomeScreenState extends State<ManagerHomeScreen> {
                           PageRouteBuilder(
                             pageBuilder: (context, _, _) =>
                                 const DailyReportsInboxScreen(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(height: ds.spacing.sm),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _MgrLink(
+                        label: t('طلبات الصيانة', 'Maintenance'),
+                        icon: LineIconType.check,
+                        color: const Color(0xFFEF4444),
+                        onTap: () => Navigator.of(context).push(
+                          PageRouteBuilder(
+                            pageBuilder: (context, _, _) =>
+                                const ManagerMaintenanceScreen(),
+                          ),
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: ds.spacing.sm),
+                    Expanded(
+                      child: _MgrLink(
+                        label: t('طلبات المخزون', 'Inventory Requests'),
+                        icon: LineIconType.bookmark,
+                        color: const Color(0xFFF59E0B),
+                        onTap: () => Navigator.of(context).push(
+                          PageRouteBuilder(
+                            pageBuilder: (context, _, _) =>
+                                const ManagerInventoryRequestsScreen(),
                           ),
                         ),
                       ),

@@ -805,6 +805,74 @@ class HRService extends ChangeNotifier {
     }
   }
 
+  /// Admin: the clinic's open maintenance requests (new / in progress / on
+  /// hold). Backed by `GET /api/maintenance/requests?status=open`.
+  Future<List<MaintenanceRequest>> fetchMaintenanceRequests() async {
+    try {
+      final response = await _client.get<Map<String, dynamic>>(
+        '/maintenance/requests',
+        queryParameters: {'status': 'open'},
+      );
+      final data = response.data?['data'] as List<dynamic>? ?? [];
+      return data
+          .map((e) => MaintenanceRequest.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } on DioException catch (e) {
+      _handleError(e);
+      return [];
+    }
+  }
+
+  /// Admin: "تمت الصيانة" — closes the request as completed (updates it in the
+  /// web maintenance section and notifies whoever raised it).
+  Future<bool> completeMaintenance(int requestId, {String? note}) async {
+    _error = null;
+    try {
+      await _client.post(
+        '/maintenance/requests/$requestId/complete',
+        data: {'note': ?note},
+      );
+      return true;
+    } on DioException catch (e) {
+      _handleError(e);
+      return false;
+    }
+  }
+
+  /// Admin: the clinic's open inventory requests (submitted + approved),
+  /// with their items. Backed by `GET /api/inventory/requests/manage`.
+  Future<List<InventoryRequest>> fetchOpenInventoryRequests() async {
+    try {
+      final response = await _client.get<Map<String, dynamic>>(
+        '/inventory/requests/manage',
+        queryParameters: {'status': 'open'},
+      );
+      final data = response.data?['data'] as List<dynamic>? ?? [];
+      return data
+          .map((e) => InventoryRequest.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } on DioException catch (e) {
+      _handleError(e);
+      return [];
+    }
+  }
+
+  /// Admin: "تم الشراء" — the missing items were bought and handed over, so
+  /// the request is closed as fulfilled (no stock is issued from inventory).
+  Future<bool> markInventoryPurchased(int requestId, {String? note}) async {
+    _error = null;
+    try {
+      await _client.post(
+        '/inventory/requests/$requestId/purchased',
+        data: {'note': ?note},
+      );
+      return true;
+    } on DioException catch (e) {
+      _handleError(e);
+      return false;
+    }
+  }
+
   /// Ask the "د. أليكس" AI assistant. The backend keeps conversation state, so
   /// we send a single [message] plus the [conversationId] returned from the
   /// first turn (null on the first message). Backend maintains history, tools

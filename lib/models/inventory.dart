@@ -105,6 +105,7 @@ enum InventoryRequestStatus {
 /// Inventory request model
 class InventoryRequest extends Equatable {
   final int id;
+  final String? requestNo;
   final int employeeId;
   final InventoryRequestStatus status;
   final String? notes;
@@ -115,6 +116,7 @@ class InventoryRequest extends Equatable {
 
   const InventoryRequest({
     required this.id,
+    this.requestNo,
     required this.employeeId,
     required this.status,
     this.notes,
@@ -129,6 +131,7 @@ class InventoryRequest extends Equatable {
         (v is String) ? (DateTime.tryParse(v) ?? DateTime.now()) : DateTime.now();
     return InventoryRequest(
       id: (json['id'] as num?)?.toInt() ?? 0,
+      requestNo: (json['request_no'] ?? json['request_number']) as String?,
       employeeId: (json['employee_id'] as num?)?.toInt() ?? 0,
       status: _parseStatus(json['status'] as String? ?? 'pending'),
       notes: json['notes'] as String?,
@@ -166,8 +169,9 @@ class InventoryRequestItem extends Equatable {
   final int id;
   final int inventoryRequestId;
   final int inventoryItemId;
-  final int quantity;
+  final num quantity;
   final String? itemName;
+  final String? unit;
 
   const InventoryRequestItem({
     required this.id,
@@ -175,6 +179,7 @@ class InventoryRequestItem extends Equatable {
     required this.inventoryItemId,
     required this.quantity,
     this.itemName,
+    this.unit,
   });
 
   factory InventoryRequestItem.fromJson(Map<String, dynamic> json) {
@@ -182,10 +187,21 @@ class InventoryRequestItem extends Equatable {
       id: (json['id'] as num?)?.toInt() ?? 0,
       inventoryRequestId: (json['inventory_request_id'] as num?)?.toInt() ?? 0,
       inventoryItemId: (json['inventory_item_id'] as num?)?.toInt() ?? 0,
-      quantity: (json['quantity'] as num?)?.toInt() ?? 0,
-      itemName: (json['inventory_item']?['name'] ?? json['name']) as String?,
+      // `requested_qty` comes back as a decimal string (e.g. "3.000").
+      quantity: num.tryParse(
+            '${json['requested_qty'] ?? json['quantity'] ?? ''}',
+          ) ??
+          0,
+      itemName: (json['inventory_item']?['name'] ??
+          json['item']?['name'] ??
+          json['name']) as String?,
+      unit: (json['inventory_item']?['unit'] ?? json['unit']) as String?,
     );
   }
+
+  /// Quantity without a trailing ".0" (decimals from the API, e.g. 3.000).
+  String get quantityLabel =>
+      quantity % 1 == 0 ? '${quantity.toInt()}' : '$quantity';
 
   Map<String, dynamic> toJson() => {
     'inventory_item_id': inventoryItemId,

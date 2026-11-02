@@ -474,7 +474,7 @@ class _WorkerRequestsScreenState extends State<WorkerRequestsScreen> {
               final req = requests[index];
               final statusColor = _requestStatusColor(req.status);
               final itemsSummary = req.items != null && req.items!.isNotEmpty
-                  ? req.items!.map((i) => '${i.itemName ?? t('صنف', 'Item')} x${i.quantity}').join(', ')
+                  ? req.items!.map((i) => '${i.itemName ?? t('صنف', 'Item')} x${i.quantityLabel}').join(', ')
                   : req.notes ?? t('طلب #${req.id}', 'Request #${req.id}');
               return RequestTile(
                 title: t('طلب مخزون #${req.id}', 'Inventory Request #${req.id}'),
