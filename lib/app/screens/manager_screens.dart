@@ -1211,6 +1211,10 @@ class _ApprovalCardFromApi extends StatelessWidget {
               ),
             ],
           ),
+          if (approval.inventoryLines.isNotEmpty) ...[
+            SizedBox(height: ds.spacing.sm),
+            _InventoryLinesBox(lines: approval.inventoryLines, color: color),
+          ],
           if (approval.description != null) ...[
             SizedBox(height: ds.spacing.sm),
             DSText(
@@ -1274,6 +1278,59 @@ class _ApprovalCardFromApi extends StatelessWidget {
               ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The items of an inventory request (name × qty), so the admin sees exactly
+/// what was asked for before approving.
+class _InventoryLinesBox extends StatelessWidget {
+  final List<(String, num?, String?)> lines;
+  final Color color;
+
+  const _InventoryLinesBox({required this.lines, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final ds = DSProvider.of(context);
+    String t(String ar, String en) => tr(context, ar: ar, en: en);
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsetsDirectional.all(ds.spacing.sm),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(ds.radii.medium),
+        border: Border.all(color: color.withValues(alpha: 0.15)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DSText(
+            t('الأصناف المطلوبة (${lines.length})',
+                'Requested items (${lines.length})'),
+            role: DSTextRole.caption,
+            color: ds.colors.textMuted,
+          ),
+          for (final (name, qty, unit) in lines) ...[
+            SizedBox(height: ds.spacing.xs),
+            Row(
+              children: [
+                Expanded(
+                  child: DSText(name, role: DSTextRole.body),
+                ),
+                if (qty != null)
+                  DSText(
+                    '× ${qty % 1 == 0 ? qty.toInt() : qty}'
+                    '${unit != null ? ' $unit' : ''}',
+                    role: DSTextRole.label,
+                    color: color,
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );

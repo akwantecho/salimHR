@@ -797,6 +797,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                       notification.id,
                                     );
                                   }
+                                  // A new inventory request → open the
+                                  // approvals tab, where its items are listed.
+                                  if (widget.role == UserRole.manager &&
+                                      notification.isPendingInventoryRequest &&
+                                      context.mounted) {
+                                    final app = AppScope.of(context);
+                                    app.setTab(UserRole.manager, 1);
+                                    app.hideNotifications();
+                                  }
                                 },
                                 child: Dismissible(
                                   key: Key('notification_${notification.id}'),

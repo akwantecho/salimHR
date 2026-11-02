@@ -17,6 +17,10 @@ enum NotificationType {
 class AppNotification extends Equatable {
   final int id;
   final NotificationType type;
+
+  /// The backend's type string as sent (e.g. `inventory_request`), kept
+  /// because [type] folds unknown values into [NotificationType.general].
+  final String? rawType;
   final String title;
   final String? message;
   final String? imageUrl;
@@ -29,6 +33,7 @@ class AppNotification extends Equatable {
   const AppNotification({
     required this.id,
     required this.type,
+    this.rawType,
     required this.title,
     this.message,
     this.imageUrl,
@@ -43,6 +48,7 @@ class AppNotification extends Equatable {
     return AppNotification(
       id: json['id'] as int,
       type: _parseType(json['type'] as String?),
+      rawType: json['type'] as String?,
       title: json['title'] as String,
       message: json['message'] as String?,
       imageUrl: json['image_url'] as String?,
@@ -139,10 +145,19 @@ class AppNotification extends Equatable {
     return (original.isEmpty ? null : original, rest.isEmpty ? null : rest);
   }
 
+  /// True for a new inventory request awaiting the admin's approval (not the
+  /// approved/rejected result sent back to the requester).
+  bool get isPendingInventoryRequest =>
+      !isReplyOrDecision &&
+      (((rawType?.contains('inventory') ?? false) &&
+              type != NotificationType.inventoryLow) ||
+          data?['inventory_request_id'] != null);
+
   /// Copy with read status updated
   AppNotification markAsRead() => AppNotification(
     id: id,
     type: type,
+    rawType: rawType,
     title: title,
     message: message,
     imageUrl: imageUrl,

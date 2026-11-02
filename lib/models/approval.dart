@@ -89,7 +89,8 @@ class Approval extends Equatable {
       case ApprovalType.medicalExcuse:
         return 'عذر طبي';
       case ApprovalType.inventory:
-        return 'طلب مخزون #${json['id']}';
+        final number = json['request_number'] ?? json['number'] ?? json['id'];
+        return 'طلب مخزون #$number';
       case ApprovalType.payroll:
         final month = json['month'] ?? '';
         final year = json['year'] ?? '';
@@ -101,6 +102,31 @@ class Approval extends Equatable {
         final amount = json['amount'];
         return 'طلب سلفة${amount != null ? ' ($amount)' : ''}';
     }
+  }
+
+  /// Requested lines of an inventory request as (name, qty, unit), read from
+  /// the raw `items` the API returns. Field names vary between endpoints
+  /// (`requested_qty` on create, `quantity` elsewhere; the item name may be
+  /// nested under `inventory_item`/`item`), so fall back across them.
+  List<(String, num?, String?)> get inventoryLines {
+    final items = metadata?['items'];
+    if (type != ApprovalType.inventory || items is! List) return const [];
+    return [
+      for (final raw in items.whereType<Map>())
+        (
+          (raw['inventory_item']?['name'] ??
+                  raw['item']?['name'] ??
+                  raw['item_name'] ??
+                  raw['name'] ??
+                  '#${raw['inventory_item_id'] ?? '-'}')
+              .toString(),
+          num.tryParse(
+            '${raw['requested_qty'] ?? raw['quantity'] ?? raw['qty'] ?? ''}',
+          ),
+          (raw['inventory_item']?['unit'] ?? raw['item']?['unit'] ?? raw['unit'])
+              ?.toString(),
+        ),
+    ];
   }
 
   @override
