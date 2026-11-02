@@ -18,6 +18,9 @@ class User extends Equatable {
   final DateTime? hireDate;
   final String? avatarUrl;
 
+  /// A «موظف مبيعات» account limited to the products shop (`shop_only`).
+  final bool shopOnly;
+
   const User({
     required this.id,
     required this.name,
@@ -34,6 +37,7 @@ class User extends Equatable {
     this.createdAt,
     this.hireDate,
     this.avatarUrl,
+    this.shopOnly = false,
   });
 
   /// Name matching the UI language ('ar' → Arabic name when available).
@@ -61,6 +65,10 @@ class User extends Equatable {
 
   /// Check if user has a specific permission
   bool hasPermission(String permission) => permissions.contains(permission);
+
+  /// Can open the products shop (sales staff or shop admins).
+  bool get canUseShop =>
+      shopOnly || hasPermission('shop.sell') || hasPermission('shop.manage');
 
   /// Check if user is an admin
   bool get isAdmin => hasRole('Admin');
@@ -118,6 +126,7 @@ class User extends Equatable {
       createdAt: parseDate(json['member_since'] ?? json['created_at']),
       hireDate: parseDate(json['hire_date'] ?? json['joined_at']),
       avatarUrl: json['avatar_url'] as String?,
+      shopOnly: json['shop_only'] == true,
     );
   }
 
@@ -130,6 +139,7 @@ class User extends Equatable {
     'permissions': permissions,
     'clinic_id': clinicId,
     'employee_id': employeeId,
+    'shop_only': shopOnly,
   };
 
   @override

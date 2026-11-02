@@ -16,6 +16,7 @@ import 'screens/common_screens.dart';
 import 'screens/inventory_request_screen.dart';
 import 'screens/manager_screens.dart';
 import 'screens/reception_screens.dart';
+import 'screens/shop_screens.dart';
 import 'screens/specialist_requests.dart';
 import 'screens/specialist_screens.dart';
 import 'screens/worker_screens.dart';
@@ -108,6 +109,13 @@ class _RoleShellState extends State<RoleShell> {
           BottomNavItem(label: t('المرضى', 'Patients'), icon: LineIconType.heart),
           BottomNavItem(label: t('ملفي', 'Profile'), icon: LineIconType.bookmark),
         ];
+      case UserRole.sales:
+        return [
+          BottomNavItem(label: t('الرئيسية', 'Home'), icon: LineIconType.home),
+          BottomNavItem(label: t('الفواتير', 'Invoices'), icon: LineIconType.chart),
+          BottomNavItem(label: t('المنتجات', 'Products'), icon: LineIconType.bookmark),
+          BottomNavItem(label: t('ملفي', 'Profile'), icon: LineIconType.heart),
+        ];
     }
   }
 
@@ -139,6 +147,13 @@ class _RoleShellState extends State<RoleShell> {
           0 => const ReceptionHomeScreen(),
           1 => const ReceptionAppointmentsScreen(),
           2 => const ReceptionPatientsScreen(),
+          _ => const MoreScreen(),
+        };
+      case UserRole.sales:
+        return switch (index) {
+          0 => const ShopHomeScreen(),
+          1 => const ShopSalesScreen(),
+          2 => const ShopProductsScreen(),
           _ => const MoreScreen(),
         };
     }
@@ -186,6 +201,13 @@ class _RoleShellState extends State<RoleShell> {
           t('أهلاً استقبال', 'Welcome Reception'),
           t('المواعيد', 'Appointments'),
           t('المرضى', 'Patients'),
+          t('ملفي', 'Profile'),
+        ][index];
+      case UserRole.sales:
+        return [
+          t('أهلاً', 'Welcome'),
+          t('الفواتير', 'Invoices'),
+          t('المنتجات', 'Products'),
           t('ملفي', 'Profile'),
         ][index];
     }

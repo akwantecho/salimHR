@@ -9,6 +9,7 @@ import 'inventory_service.dart';
 import 'notifications_service.dart';
 import 'payroll_service.dart';
 import 'reception_service.dart';
+import 'shop_service.dart';
 
 /// Provider widget that injects all API services into the widget tree
 class ApiProvider extends StatelessWidget {
@@ -48,6 +49,9 @@ class ApiProvider extends StatelessWidget {
               ),
               ChangeNotifierProvider<ReceptionService>(
                 create: (_) => ReceptionService(apiClient),
+              ),
+              ChangeNotifierProvider<ShopService>(
+                create: (_) => ShopService(apiClient),
               ),
             ],
             child: child,
@@ -98,4 +102,7 @@ extension ApiServiceContext on BuildContext {
 
   /// Get the reception service
   ReceptionService get receptionService => read<ReceptionService>();
+
+  /// Get the products shop service
+  ShopService get shopService => read<ShopService>();
 }

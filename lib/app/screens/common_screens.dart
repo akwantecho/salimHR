@@ -51,6 +51,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
   /// Determine the appropriate UserRole from the user's roles and permissions
   static UserRole _detectRole(User user) {
+    // Shop-only sales account → straight to the products shop, nothing else.
+    if (user.shopOnly) {
+      return UserRole.sales;
+    }
     // Admin/Manager role → manager view
     if (user.isManager || user.hasRole('Admin') || user.hasRole('Manager')) {
       return UserRole.manager;
@@ -1518,14 +1522,17 @@ class MoreScreen extends StatelessWidget {
                 onTap: () => app.showProfileSub(ProfileSubScreen.editProfile),
               ),
               SizedBox(height: ds.spacing.sm),
-              _ProfileMenuItem(
-                title: t('مستنداتي', 'My Documents'),
-                subtitle: t('البطاقات والشهادات', 'Cards & certificates'),
-                icon: LineIconType.chart,
-                color: const Color(0xFF06B6D4),
-                onTap: () => app.showProfileSub(ProfileSubScreen.documents),
-              ),
-              SizedBox(height: ds.spacing.sm),
+              // HR documents don't apply to the shop-only sales account.
+              if (role != UserRole.sales) ...[
+                _ProfileMenuItem(
+                  title: t('مستنداتي', 'My Documents'),
+                  subtitle: t('البطاقات والشهادات', 'Cards & certificates'),
+                  icon: LineIconType.chart,
+                  color: const Color(0xFF06B6D4),
+                  onTap: () => app.showProfileSub(ProfileSubScreen.documents),
+                ),
+                SizedBox(height: ds.spacing.sm),
+              ],
               _ProfileMenuItem(
                 title: t('الإشعارات', 'Notifications'),
                 subtitle: t('عرض جميع الإشعارات', 'View all notifications'),
@@ -1617,6 +1624,8 @@ class MoreScreen extends StatelessWidget {
         return const Color(0xFFF59E0B); // Amber
       case UserRole.reception:
         return const Color(0xFF06B6D4); // Cyan
+      case UserRole.sales:
+        return const Color(0xFFEC4899); // Pink
       default:
         return const Color(0xFF6366F1);
     }
@@ -1632,6 +1641,8 @@ class MoreScreen extends StatelessWidget {
         return isEn ? 'Specialist' : 'أخصائي';
       case UserRole.reception:
         return isEn ? 'Reception' : 'استقبال';
+      case UserRole.sales:
+        return isEn ? 'Sales' : 'موظف مبيعات';
       default:
         return isEn ? 'Unset' : 'غير محدد';
     }

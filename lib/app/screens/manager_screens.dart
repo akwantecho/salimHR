@@ -19,6 +19,7 @@ import '../widgets/reason_prompt.dart';
 import 'ai_assistant_screen.dart';
 import 'daily_report_screen.dart';
 import 'manager_requests_screens.dart';
+import 'shop_screens.dart';
 import 'reception_screens.dart'
     show
         ReceptionNotifyScreen,
@@ -412,6 +413,23 @@ class _ManagerHomeScreenState extends State<ManagerHomeScreen> {
                         ),
                       ),
                     ),
+                    if (context.authService.currentUser?.canUseShop ??
+                        false) ...[
+                      SizedBox(width: ds.spacing.sm),
+                      Expanded(
+                        child: _MgrLink(
+                          label: t('قسم المنتجات', 'Products Shop'),
+                          icon: LineIconType.chart,
+                          color: const Color(0xFFEC4899),
+                          onTap: () => Navigator.of(context).push(
+                            PageRouteBuilder(
+                              pageBuilder: (context, _, _) =>
+                                  const ShopHubScreen(),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
                 SizedBox(height: ds.spacing.lg),
