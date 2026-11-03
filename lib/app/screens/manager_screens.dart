@@ -89,10 +89,15 @@ class _ManagerHomeScreenState extends State<ManagerHomeScreen> {
 
   int _mstat(String key) => (_mstats[key] as num?)?.toInt() ?? 0;
 
+  void _push(Widget page) => Navigator.of(context).push(
+        PageRouteBuilder(pageBuilder: (context, _, _) => page),
+      );
+
   @override
   Widget build(BuildContext context) {
     final ds = DSProvider.of(context);
     String t(String ar, String en) => tr(context, ar: ar, en: en);
+    final user = context.authService.currentUser;
 
     if (_isLoading) {
       return const ShimmerLoading();
@@ -254,221 +259,101 @@ class _ManagerHomeScreenState extends State<ManagerHomeScreen> {
 
                 // Quick links
                 SectionHeader(title: t('روابط سريعة', 'Quick Links')),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _MgrLink(
-                        label: t('نظرة المواعيد', 'Appointments'),
-                        icon: LineIconType.calendar,
-                        color: const Color(0xFF6366F1),
-                        onTap: () => Navigator.of(context).push(
-                          PageRouteBuilder(
-                            pageBuilder: (context, _, _) =>
-                                const ManagerAppointmentsScreen(),
-                          ),
-                        ),
-                      ),
+                _QuickLinksGrid(
+                  links: [
+                    // Day-to-day
+                    _MgrLink(
+                      label: t('المواعيد', 'Appointments'),
+                      icon: LineIconType.calendar,
+                      color: const Color(0xFF6366F1),
+                      onTap: () => _push(const ManagerAppointmentsScreen()),
                     ),
-                    SizedBox(width: ds.spacing.sm),
-                    Expanded(
-                      child: _MgrLink(
-                        label: t('الموظفين', 'Staff'),
-                        icon: LineIconType.home,
-                        color: const Color(0xFF10B981),
-                        onTap: () => Navigator.of(context).push(
-                          PageRouteBuilder(
-                            pageBuilder: (context, _, _) =>
-                                const ManagerStaffScreen(),
-                          ),
-                        ),
-                      ),
+                    _MgrLink(
+                      label: t('الموظفين', 'Staff'),
+                      icon: LineIconType.home,
+                      color: const Color(0xFF10B981),
+                      onTap: () => _push(const ManagerStaffScreen()),
                     ),
-                    SizedBox(width: ds.spacing.sm),
-                    Expanded(
-                      child: _MgrLink(
-                        label: t('الفواتير', 'Invoices'),
+                    _MgrLink(
+                      label: t('الفواتير', 'Invoices'),
+                      icon: LineIconType.chart,
+                      color: const Color(0xFFF59E0B),
+                      onTap: () => _push(const ManagerInvoicesScreen()),
+                    ),
+                    // Requests & purchasing
+                    _MgrLink(
+                      label: t('طلبات الصيانة', 'Maintenance'),
+                      icon: LineIconType.check,
+                      color: const Color(0xFFEF4444),
+                      onTap: () => _push(const ManagerMaintenanceScreen()),
+                    ),
+                    _MgrLink(
+                      label: t('طلبات المخزون', 'Inventory'),
+                      icon: LineIconType.bookmark,
+                      color: const Color(0xFFF59E0B),
+                      onTap: () => _push(const ManagerInventoryRequestsScreen()),
+                    ),
+                    if (user?.canManageAccounting ?? false)
+                      _MgrLink(
+                        label: t('أوامر الشراء', 'Purchase Orders'),
                         icon: LineIconType.chart,
-                        color: const Color(0xFFF59E0B),
-                        onTap: () => Navigator.of(context).push(
-                          PageRouteBuilder(
-                            pageBuilder: (context, _, _) =>
-                                const ManagerInvoicesScreen(),
-                          ),
-                        ),
+                        color: const Color(0xFF14B8A6),
+                        onTap: () => _push(const PurchaseDraftsScreen()),
                       ),
+                    // Money
+                    _MgrLink(
+                      label: t('تسجيل مصروف', 'Record Expense'),
+                      icon: LineIconType.plus,
+                      color: const Color(0xFF10B981),
+                      onTap: () => _push(const AdminExpenseScreen()),
                     ),
-                    if (context.authService.currentUser
-                            ?.canSendNotifications ??
-                        false) ...[
-                      SizedBox(width: ds.spacing.sm),
-                      Expanded(
-                        child: _MgrLink(
-                          label: t('إشعار', 'Notify'),
-                          icon: LineIconType.bell,
-                          color: const Color(0xFF06B6D4),
-                          onTap: () => Navigator.of(context).push(
-                            PageRouteBuilder(
-                              pageBuilder: (context, _, _) =>
-                                  const ReceptionNotifyScreen(),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                SizedBox(height: ds.spacing.sm),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _MgrLink(
-                        label: t('ملاحظات الموظفين', 'Employee Notes'),
-                        icon: LineIconType.chat,
-                        color: const Color(0xFF8B5CF6),
-                        onTap: () => Navigator.of(context).push(
-                          PageRouteBuilder(
-                            pageBuilder: (context, _, _) =>
-                                const ManagerNotesScreen(),
-                          ),
-                        ),
-                      ),
+                    _MgrLink(
+                      label: t('فواتير المصروفات', 'Expenses'),
+                      icon: LineIconType.bookmark,
+                      color: const Color(0xFFEF4444),
+                      onTap: () => _push(const ExpensesScreen()),
                     ),
-                    SizedBox(width: ds.spacing.sm),
-                    Expanded(
-                      child: _MgrLink(
-                        label: t('تسجيل مصروف', 'Record Expense'),
+                    if (user?.canUseShop ?? false)
+                      _MgrLink(
+                        label: t('قسم المنتجات', 'Products Shop'),
                         icon: LineIconType.chart,
-                        color: const Color(0xFF10B981),
-                        onTap: () => Navigator.of(context).push(
-                          PageRouteBuilder(
-                            pageBuilder: (context, _, _) =>
-                                const AdminExpenseScreen(),
-                          ),
-                        ),
-                      ),
-                    ),
-                    SizedBox(width: ds.spacing.sm),
-                    Expanded(
-                      child: _MgrLink(
-                        label: t('فواتير المصروفات', 'Expense Invoices'),
-                        icon: LineIconType.bookmark,
-                        color: const Color(0xFFEF4444),
-                        onTap: () => Navigator.of(context).push(
-                          PageRouteBuilder(
-                            pageBuilder: (context, _, _) =>
-                                const ExpensesScreen(),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: ds.spacing.sm),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _MgrLink(
-                        label: t('التنبيهات', 'Notifications'),
-                        icon: LineIconType.bell,
                         color: const Color(0xFFEC4899),
-                        onTap: () => AppScope.of(context).showNotifications(),
+                        onTap: () => _push(const ShopHubScreen()),
                       ),
+                    // People & messages
+                    if (user?.canSendNotifications ?? false)
+                      _MgrLink(
+                        label: t('إرسال إشعار', 'Notify'),
+                        icon: LineIconType.send,
+                        color: const Color(0xFF06B6D4),
+                        onTap: () => _push(const ReceptionNotifyScreen()),
+                      ),
+                    _MgrLink(
+                      label: t('التنبيهات', 'Notifications'),
+                      icon: LineIconType.bell,
+                      color: const Color(0xFFEC4899),
+                      onTap: () => AppScope.of(context).showNotifications(),
                     ),
-                    SizedBox(width: ds.spacing.sm),
-                    Expanded(
-                      child: _MgrLink(
-                        label: t('د. أليكس', 'Dr. Alex'),
-                        icon: LineIconType.chat,
-                        color: const Color(0xFF059669),
-                        onTap: () => Navigator.of(context).push(
-                          PageRouteBuilder(
-                            pageBuilder: (context, _, _) =>
-                                const AiAssistantScreen(),
-                          ),
-                        ),
-                      ),
+                    _MgrLink(
+                      label: t('ملاحظات الموظفين', 'Staff Notes'),
+                      icon: LineIconType.chat,
+                      color: const Color(0xFF8B5CF6),
+                      onTap: () => _push(const ManagerNotesScreen()),
                     ),
-                    SizedBox(width: ds.spacing.sm),
-                    Expanded(
-                      child: _MgrLink(
-                        label: t('التقارير اليومية', 'Daily Reports'),
-                        icon: LineIconType.calendar,
-                        color: const Color(0xFF0EA5E9),
-                        onTap: () => Navigator.of(context).push(
-                          PageRouteBuilder(
-                            pageBuilder: (context, _, _) =>
-                                const DailyReportsInboxScreen(),
-                          ),
-                        ),
-                      ),
+                    _MgrLink(
+                      label: t('التقارير اليومية', 'Daily Reports'),
+                      icon: LineIconType.calendar,
+                      color: const Color(0xFF0EA5E9),
+                      onTap: () => _push(const DailyReportsInboxScreen()),
+                    ),
+                    _MgrLink(
+                      label: t('د. أليكس', 'Dr. Alex'),
+                      icon: LineIconType.chat,
+                      color: const Color(0xFF059669),
+                      onTap: () => _push(const AiAssistantScreen()),
                     ),
                   ],
                 ),
-                SizedBox(height: ds.spacing.sm),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _MgrLink(
-                        label: t('طلبات الصيانة', 'Maintenance'),
-                        icon: LineIconType.check,
-                        color: const Color(0xFFEF4444),
-                        onTap: () => Navigator.of(context).push(
-                          PageRouteBuilder(
-                            pageBuilder: (context, _, _) =>
-                                const ManagerMaintenanceScreen(),
-                          ),
-                        ),
-                      ),
-                    ),
-                    SizedBox(width: ds.spacing.sm),
-                    Expanded(
-                      child: _MgrLink(
-                        label: t('طلبات المخزون', 'Inventory Requests'),
-                        icon: LineIconType.bookmark,
-                        color: const Color(0xFFF59E0B),
-                        onTap: () => Navigator.of(context).push(
-                          PageRouteBuilder(
-                            pageBuilder: (context, _, _) =>
-                                const ManagerInventoryRequestsScreen(),
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (context.authService.currentUser?.canUseShop ??
-                        false) ...[
-                      SizedBox(width: ds.spacing.sm),
-                      Expanded(
-                        child: _MgrLink(
-                          label: t('قسم المنتجات', 'Products Shop'),
-                          icon: LineIconType.chart,
-                          color: const Color(0xFFEC4899),
-                          onTap: () => Navigator.of(context).push(
-                            PageRouteBuilder(
-                              pageBuilder: (context, _, _) =>
-                                  const ShopHubScreen(),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                if (context.authService.currentUser?.canManageAccounting ??
-                    false) ...[
-                  SizedBox(height: ds.spacing.sm),
-                  _MgrLink(
-                    label: t('أوامر الشراء — بانتظار الأسعار',
-                        'Purchase orders — waiting for prices'),
-                    icon: LineIconType.chart,
-                    color: const Color(0xFF14B8A6),
-                    onTap: () => Navigator.of(context).push(
-                      PageRouteBuilder(
-                        pageBuilder: (context, _, _) =>
-                            const PurchaseDraftsScreen(),
-                      ),
-                    ),
-                  ),
-                ],
                 SizedBox(height: ds.spacing.lg),
 
                 // Today's schedule acknowledgements
@@ -2100,6 +1985,44 @@ class _ScheduleAckRow extends StatelessWidget {
 }
 
 // ==================== MANAGER QUICK LINK ====================
+
+/// Quick links as an even 3-column grid: equal-width cards, each row as
+/// tall as its tallest card, the last row padded so nothing stretches.
+/// Links hidden by permissions simply drop out and the grid reflows.
+class _QuickLinksGrid extends StatelessWidget {
+  final List<Widget> links;
+
+  const _QuickLinksGrid({required this.links});
+
+  static const _columns = 3;
+
+  @override
+  Widget build(BuildContext context) {
+    final ds = DSProvider.of(context);
+    return Column(
+      children: [
+        for (var r = 0; r < links.length; r += _columns) ...[
+          if (r > 0) SizedBox(height: ds.spacing.sm),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var c = 0; c < _columns; c++) ...[
+                  if (c > 0) SizedBox(width: ds.spacing.sm),
+                  Expanded(
+                    child: r + c < links.length
+                        ? links[r + c]
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
 
 class _MgrLink extends StatelessWidget {
   final String label;
