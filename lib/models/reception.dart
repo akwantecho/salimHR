@@ -39,6 +39,32 @@ class NamedRef {
       NamedRef(id: json['id'] as int, name: json['name'] as String? ?? '-');
 }
 
+/// Someone the admin/reception can send a notification to. Staff come with
+/// their employee [id]; shop-only sales accounts have no employee record, so
+/// they're addressed by [userId] instead.
+class NotifyRecipient {
+  final int? id;
+  final int? userId;
+  final String name;
+
+  /// Short tag shown next to the name (e.g. «مبيعات»), if any.
+  final String? label;
+
+  const NotifyRecipient({this.id, this.userId, required this.name, this.label});
+
+  factory NotifyRecipient.fromJson(Map<String, dynamic> json) => NotifyRecipient(
+    id: (json['id'] as num?)?.toInt(),
+    userId: (json['user_id'] as num?)?.toInt(),
+    name: json['name'] as String? ?? '-',
+    label: json['label'] as String?,
+  );
+
+  /// Users without an employee id are targeted by user id.
+  bool get byUser => id == null && userId != null;
+
+  String get key => byUser ? 'u$userId' : 'e$id';
+}
+
 class ServiceOption {
   final int id;
   final String name;

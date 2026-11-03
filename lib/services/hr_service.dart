@@ -859,17 +859,21 @@ class HRService extends ChangeNotifier {
 
   /// Admin: "تم الشراء" — the missing items were bought and handed over, so
   /// the request is closed as fulfilled (no stock is issued from inventory).
-  Future<bool> markInventoryPurchased(int requestId, {String? note}) async {
+  /// Returns the updated request, carrying the draft purchase order (if one
+  /// was made) for pricing; null on failure.
+  Future<InventoryRequest?> markInventoryPurchased(int requestId,
+      {String? note}) async {
     _error = null;
     try {
-      await _client.post(
+      final r = await _client.post<Map<String, dynamic>>(
         '/inventory/requests/$requestId/purchased',
         data: {'note': ?note},
       );
-      return true;
+      final data = (r.data?['data'] as Map?)?.cast<String, dynamic>();
+      return InventoryRequest.fromJson(data ?? {'id': requestId});
     } on DioException catch (e) {
       _handleError(e);
-      return false;
+      return null;
     }
   }
 

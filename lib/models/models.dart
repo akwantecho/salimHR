@@ -8,6 +8,7 @@ export 'payroll.dart';
 export 'inventory.dart';
 export 'maintenance.dart';
 export 'shop.dart';
+export 'purchase.dart';
 export 'notification.dart';
 export 'hr_dashboard.dart';
 export 'appointment.dart';

@@ -10,6 +10,7 @@ import '../../services/api_provider.dart';
 import '../i18n.dart';
 import '../ui/blocks.dart';
 import '../widgets/confirm_dialog.dart';
+import 'purchase_screens.dart';
 
 // ==================== MAINTENANCE REQUESTS (admin) ====================
 
@@ -194,6 +195,7 @@ class _ManagerInventoryRequestsScreenState
   List<InventoryRequest> _requests = [];
   final Set<int> _busy = {};
   String? _error;
+  String? _notice;
 
   @override
   void initState() {
@@ -224,18 +226,37 @@ class _ManagerInventoryRequestsScreenState
     );
     if (confirmed != true || !mounted) return;
     final hr = context.hrService;
-    setState(() => _busy.add(req.id));
-    final ok = await hr.markInventoryPurchased(req.id);
+    final canPrice =
+        context.authService.currentUser?.canManageAccounting ?? false;
+    setState(() {
+      _busy.add(req.id);
+      _notice = null;
+    });
+    final updated = await hr.markInventoryPurchased(req.id);
     if (!mounted) return;
     setState(() {
       _busy.remove(req.id);
-      if (ok) {
+      if (updated != null) {
         _requests.removeWhere((r) => r.id == req.id);
         _error = null;
       } else {
         _error = hr.error;
       }
     });
+    if (updated == null || !canPrice) return;
+
+    // Straight on to pricing the draft purchase order it made. None is made
+    // when the items span several suppliers / have no cost — that's done by
+    // hand on the web.
+    final po = updated.purchaseOrder;
+    if (po == null) {
+      setState(() => _notice = tr(context,
+          ar: 'حوّله لأمر شراء من الويب',
+          en: 'Convert it to a purchase order on the web'));
+    } else if (po.editable) {
+      final message = await openPurchaseOrder(context, po.id);
+      if (mounted && message != null) setState(() => _notice = message);
+    }
   }
 
   @override
@@ -245,6 +266,7 @@ class _ManagerInventoryRequestsScreenState
       title: t('طلبات المخزون', 'Inventory Requests'),
       loading: _loading,
       error: _error,
+      notice: _notice,
       emptyLabel: t('لا توجد طلبات مخزون مفتوحة', 'No open inventory requests'),
       onRefresh: _load,
       children: [
@@ -374,6 +396,7 @@ class _RequestsShell extends StatelessWidget {
   final String title;
   final bool loading;
   final String? error;
+  final String? notice;
   final String emptyLabel;
   final Future<void> Function() onRefresh;
   final List<Widget> children;
@@ -382,6 +405,7 @@ class _RequestsShell extends StatelessWidget {
     required this.title,
     required this.loading,
     required this.error,
+    this.notice,
     required this.emptyLabel,
     required this.onRefresh,
     required this.children,
@@ -424,6 +448,11 @@ class _RequestsShell extends StatelessWidget {
                 SizedBox(height: ds.spacing.sm),
                 DSText(error!,
                     role: DSTextRole.caption, color: const Color(0xFFEF4444)),
+              ],
+              if (notice != null) ...[
+                SizedBox(height: ds.spacing.sm),
+                DSText(notice!,
+                    role: DSTextRole.caption, color: const Color(0xFF10B981)),
               ],
               SizedBox(height: ds.spacing.md),
               Expanded(

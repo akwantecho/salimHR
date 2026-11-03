@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+import 'purchase.dart';
+
 /// Inventory item model
 class InventoryItem extends Equatable {
   final int id;
@@ -114,6 +116,10 @@ class InventoryRequest extends Equatable {
   final DateTime? approvedAt;
   final List<InventoryRequestItem>? items;
 
+  /// The draft purchase order made when it was marked «تم الشراء» (null when
+  /// none could be made, e.g. items from several suppliers).
+  final PurchaseOrderRef? purchaseOrder;
+
   const InventoryRequest({
     required this.id,
     this.requestNo,
@@ -124,6 +130,7 @@ class InventoryRequest extends Equatable {
     required this.createdAt,
     this.approvedAt,
     this.items,
+    this.purchaseOrder,
   });
 
   factory InventoryRequest.fromJson(Map<String, dynamic> json) {
@@ -144,6 +151,7 @@ class InventoryRequest extends Equatable {
       items: (json['items'] as List<dynamic>?)
           ?.map((e) => InventoryRequestItem.fromJson(e as Map<String, dynamic>))
           .toList(),
+      purchaseOrder: PurchaseOrderRef.tryParse(json['purchase_order']),
     );
   }
 

@@ -33,5 +33,8 @@ class ApiConfig {
   static Map<String, String> get defaultHeaders => {
     'Accept': 'application/json',
     'Content-Type': 'application/json',
+    // Ask for the Omani rial sign (U+E900) in currency fields instead of the
+    // plain «ر.ع» text older app versions get.
+    'X-Omr-Sign': '1',
   };
 }

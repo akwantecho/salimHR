@@ -8,6 +8,7 @@ import 'hr_service.dart';
 import 'inventory_service.dart';
 import 'notifications_service.dart';
 import 'payroll_service.dart';
+import 'purchase_service.dart';
 import 'reception_service.dart';
 import 'shop_service.dart';
 
@@ -52,6 +53,9 @@ class ApiProvider extends StatelessWidget {
               ),
               ChangeNotifierProvider<ShopService>(
                 create: (_) => ShopService(apiClient),
+              ),
+              ChangeNotifierProvider<PurchaseService>(
+                create: (_) => PurchaseService(apiClient),
               ),
             ],
             child: child,
@@ -105,4 +109,7 @@ extension ApiServiceContext on BuildContext {
 
   /// Get the products shop service
   ShopService get shopService => read<ShopService>();
+
+  /// Get the purchase orders service
+  PurchaseService get purchaseService => read<PurchaseService>();
 }

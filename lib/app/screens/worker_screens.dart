@@ -9,6 +9,7 @@ import '../i18n.dart';
 import '../ui/blocks.dart';
 import 'inventory_request_screen.dart';
 import 'inventory_stocktake_screen.dart';
+import '../../utils/currency.dart';
 
 // ==================== WORKER HOME SCREEN ====================
 
@@ -748,7 +749,7 @@ String _formatCurrency(BuildContext context, double amount) {
     RegExp(r'(\d)(?=(\d{3})+$)'),
     (m) => '${m[1]},',
   );
-  return t('$formatted ر.ع', 'OMR $formatted');
+  return t('$formatted $omrSign', '$omrSign $formatted');
 }
 
 List<String> _monthNames(BuildContext context) {

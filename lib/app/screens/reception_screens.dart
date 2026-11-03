@@ -176,38 +176,41 @@ class _ReceptionHomeScreenState extends State<ReceptionHomeScreen> {
                   ),
                 ),
               ),
-              SizedBox(height: ds.spacing.sm),
-              // Send notification
-              GestureDetector(
-                onTap: () => Navigator.of(context).push(
-                  PageRouteBuilder(
-                    pageBuilder: (context, _, __) => const ReceptionNotifyScreen(),
-                  ),
-                ),
-                child: Container(
-                  width: double.infinity,
-                  padding: EdgeInsetsDirectional.all(ds.spacing.md),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF06B6D4).withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(ds.radii.large),
-                    border: Border.all(
-                      color: const Color(0xFF06B6D4).withValues(alpha: 0.4),
+              if (context.authService.currentUser?.canSendNotifications ??
+                  false) ...[
+                SizedBox(height: ds.spacing.sm),
+                // Send notification
+                GestureDetector(
+                  onTap: () => Navigator.of(context).push(
+                    PageRouteBuilder(
+                      pageBuilder: (context, _, __) => const ReceptionNotifyScreen(),
                     ),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      DSLineIcon(type: LineIconType.bell, color: const Color(0xFF06B6D4), size: ds.spacing.md),
-                      SizedBox(width: ds.spacing.sm),
-                      DSText(
-                        t('إرسال إشعار', 'Send Notification'),
-                        role: DSTextRole.title,
-                        color: const Color(0xFF06B6D4),
+                  child: Container(
+                    width: double.infinity,
+                    padding: EdgeInsetsDirectional.all(ds.spacing.md),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF06B6D4).withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(ds.radii.large),
+                      border: Border.all(
+                        color: const Color(0xFF06B6D4).withValues(alpha: 0.4),
                       ),
-                    ],
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        DSLineIcon(type: LineIconType.bell, color: const Color(0xFF06B6D4), size: ds.spacing.md),
+                        SizedBox(width: ds.spacing.sm),
+                        DSText(
+                          t('إرسال إشعار', 'Send Notification'),
+                          role: DSTextRole.title,
+                          color: const Color(0xFF06B6D4),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
+              ],
               SizedBox(height: ds.spacing.sm),
               // Specialists schedule
               GestureDetector(
@@ -1090,8 +1093,8 @@ class _ReceptionNotifyScreenState extends State<ReceptionNotifyScreen> {
   final _title = TextEditingController();
   final _message = TextEditingController();
   final _messageFocus = FocusNode();
-  List<NamedRef> _specialists = [];
-  int? _target; // null = all
+  List<NotifyRecipient> _specialists = [];
+  NotifyRecipient? _target; // null = all
   final ImagePicker _picker = ImagePicker();
   Uint8List? _imageBytes;
   String? _imageUrl;
@@ -1138,10 +1141,21 @@ class _ReceptionNotifyScreenState extends State<ReceptionNotifyScreen> {
   }
 
   Future<void> _load() async {
-    final specs = await context.receptionService.fetchRecipients();
+    final rec = context.receptionService;
+    final specs = await rec.fetchRecipients();
     if (!mounted) return;
-    setState(() => _specialists = specs);
+    setState(() {
+      _specialists = specs;
+      if (rec.notifyForbidden) {
+        _success = false;
+        _msg = _forbiddenText(context);
+      }
+    });
   }
+
+  static String _forbiddenText(BuildContext context) => tr(context,
+      ar: 'ما عندك صلاحية لإرسال الإشعارات',
+      en: "You don't have permission to send notifications");
 
   Future<void> _send() async {
     if (_title.text.trim().isEmpty || _message.text.trim().isEmpty) {
@@ -1155,7 +1169,8 @@ class _ReceptionNotifyScreenState extends State<ReceptionNotifyScreen> {
     final sent = await context.receptionService.sendNotification(
       title: _title.text.trim(),
       message: _message.text.trim(),
-      specialistId: _target,
+      specialistId: _target?.byUser == true ? null : _target?.id,
+      userId: _target?.byUser == true ? _target?.userId : null,
       imageUrl: _imageUrl,
     );
     if (!mounted) return;
@@ -1164,7 +1179,9 @@ class _ReceptionNotifyScreenState extends State<ReceptionNotifyScreen> {
       _success = sent != null;
       _msg = sent != null
           ? tr(context, ar: 'تم إرسال الإشعار إلى $sent', en: 'Sent to $sent')
-          : (context.receptionService.error ?? tr(context, ar: 'فشل الإرسال', en: 'Send failed'));
+          : context.receptionService.notifyForbidden
+              ? _forbiddenText(context)
+              : (context.receptionService.error ?? tr(context, ar: 'فشل الإرسال', en: 'Send failed'));
       if (sent != null) {
         _title.clear();
         _message.clear();
@@ -1217,9 +1234,9 @@ class _ReceptionNotifyScreenState extends State<ReceptionNotifyScreen> {
                   ),
                   for (final s in _specialists)
                     _PickChip(
-                      label: s.name,
-                      selected: _target == s.id,
-                      onTap: () => setState(() => _target = s.id),
+                      label: s.label == null ? s.name : '${s.name} · ${s.label}',
+                      selected: _target?.key == s.key,
+                      onTap: () => setState(() => _target = s),
                     ),
                 ],
               ),

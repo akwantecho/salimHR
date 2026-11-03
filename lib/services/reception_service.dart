@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/reception.dart';
 import 'api_client.dart';
+import 'api_exceptions.dart';
 
 /// Service for the Reception (front desk) role — dashboard, clinic appointments,
 /// patient search/registration, and booking. Backed by `/api/reception/*`.
@@ -124,17 +125,30 @@ class ReceptionService extends ChangeNotifier {
   }
 
   /// Active staff who can receive notifications (doctors, admins, specialists).
-  Future<List<NamedRef>> fetchRecipients() async {
+  /// True when the last notify call was refused (403): the user lacks
+  /// `notifications.send`.
+  bool notifyForbidden = false;
+
+  void _setNotifyError(DioException e) {
+    notifyForbidden = e.response?.statusCode == 403;
+    final apiError = e.error;
+    _error = apiError is ApiException
+        ? apiError.message
+        : (e.message ?? 'Failed to send notification');
+  }
+
+  Future<List<NotifyRecipient>> fetchRecipients() async {
     try {
       final res = await _client.get<Map<String, dynamic>>(
         '/reception/recipients',
       );
       final data = res.data?['data'] as List<dynamic>? ?? [];
       return data
-          .map((e) => NamedRef.fromJson(e as Map<String, dynamic>))
+          .map((e) => NotifyRecipient.fromJson(e as Map<String, dynamic>))
+          .where((r) => r.id != null || r.userId != null)
           .toList();
     } on DioException catch (e) {
-      _error = e.message;
+      _setNotifyError(e);
       return [];
     }
   }
@@ -210,10 +224,12 @@ class ReceptionService extends ChangeNotifier {
     required String title,
     required String message,
     int? specialistId,
+    int? userId,
     String? imageUrl,
   }) async {
     _setLoading(true);
     _error = null;
+    notifyForbidden = false;
     try {
       final res = await _client.post<Map<String, dynamic>>(
         '/reception/notifications',
@@ -221,13 +237,15 @@ class ReceptionService extends ChangeNotifier {
           'title': title,
           'message': message,
           if (specialistId != null) 'specialist_id': specialistId,
+          // Shop-only sales accounts have no employee record.
+          'user_id': ?userId,
           if (imageUrl != null) 'image_url': imageUrl,
         },
       );
       _setLoading(false);
       return (res.data?['data']?['sent'] as num?)?.toInt() ?? 0;
     } on DioException catch (e) {
-      _error = e.message ?? 'Failed to send notification';
+      _setNotifyError(e);
       _setLoading(false);
       return null;
     }

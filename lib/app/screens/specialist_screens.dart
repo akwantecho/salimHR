@@ -18,6 +18,7 @@ import '../i18n.dart';
 import '../ui/blocks.dart';
 import 'ai_assistant_screen.dart';
 import 'specialist_session_detail.dart';
+import '../../utils/currency.dart';
 
 // ==================== SPECIALIST HOME SCREEN ====================
 
@@ -2347,7 +2348,7 @@ String _formatCurrency(BuildContext context, double amount) {
   final formatted = amount
       .toStringAsFixed(0)
       .replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
-  return t('$formatted ر.ع', 'OMR $formatted');
+  return t('$formatted $omrSign', '$omrSign $formatted');
 }
 
 String _formatDate(DateTime date) {

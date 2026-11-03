@@ -1,5 +1,5 @@
-import 'package:flutter/services.dart' show TextInputAction;
 import 'package:flutter/widgets.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../design_system/components/line_icons.dart';
@@ -7,11 +7,15 @@ import '../../design_system/ds_provider.dart';
 import '../../design_system/primitives/ds_button.dart';
 import '../../design_system/primitives/ds_card.dart';
 import '../../design_system/primitives/ds_text.dart';
+import '../../models/promo_banner.dart';
 import '../../models/shop.dart';
 import '../../services/api_provider.dart';
 import '../../utils/numeric.dart';
+import '../app_state.dart';
 import '../i18n.dart';
 import '../ui/blocks.dart';
+import '../widgets/plain_input.dart';
+import 'specialist_screens.dart' show PromoBannerCarousel;
 
 // Products shop (braces & supports). The shop-only «موظف مبيعات» account
 // gets these as its tabs (home / invoices / products); admins open the same
@@ -130,6 +134,7 @@ class _ShopHomeScreenState extends State<ShopHomeScreen> {
   bool _loading = true;
   ShopSummary _summary = const ShopSummary();
   List<ShopSale> _recent = [];
+  List<PromoBanner> _banners = [];
   String? _error;
 
   @override
@@ -140,12 +145,20 @@ class _ShopHomeScreenState extends State<ShopHomeScreen> {
 
   Future<void> _load() async {
     final shop = context.shopService;
+    final hr = context.hrService;
+    final lang = AppScope.of(context).locale.languageCode;
+    // Banners only on the sales account's home — admins already see them on
+    // their own home.
+    final showBanners = context.authService.currentUser?.shopOnly ?? false;
     final summary = await shop.fetchSummary();
     final (sales, _) = await shop.fetchSales();
+    final banners =
+        showBanners ? await hr.fetchPromoBanners(lang: lang) : <PromoBanner>[];
     if (!mounted) return;
     setState(() {
       _summary = summary ?? const ShopSummary();
       _recent = sales.take(8).toList();
+      _banners = banners;
       _error = shop.error;
       _loading = false;
     });
@@ -167,12 +180,18 @@ class _ShopHomeScreenState extends State<ShopHomeScreen> {
 
     return ListView(
       children: [
+        if (_banners.isNotEmpty) ...[
+          PromoBannerCarousel(banners: _banners),
+          SizedBox(height: ds.spacing.md),
+        ],
         Row(
           children: [
             Expanded(
               child: _StatCard(
                 title: t('مبيعات اليوم', "Today's sales"),
-                value: '${formatShopMoney(_summary.todayTotal)} ${_summary.currency}',
+                value: t(
+                    '${formatShopMoney(_summary.todayTotal)} ${_summary.currency}',
+                    '${_summary.currency} ${formatShopMoney(_summary.todayTotal)}'),
                 color: const Color(0xFF10B981),
               ),
             ),
@@ -302,7 +321,7 @@ class _ShopSalesScreenState extends State<ShopSalesScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _ShopInput(
+        PlainInput(
           controller: _search,
           hint: t('بحث بالاسم أو الهاتف أو الرقم', 'Search name, phone or number'),
           onSubmitted: (_) => _load(),
@@ -421,7 +440,7 @@ class _ShopProductsScreenState extends State<ShopProductsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _ShopInput(
+        PlainInput(
           controller: _search,
           hint: t('بحث عن منتج', 'Search products'),
           onSubmitted: (_) => _load(),
@@ -532,6 +551,7 @@ class _ShopSaleDetailScreenState extends State<ShopSaleDetailScreen> {
   ShopSale? _sale;
   bool _loading = true;
   bool _printing = false;
+  final _shareKey = GlobalKey();
   String? _error;
 
   @override
@@ -575,6 +595,41 @@ class _ShopSaleDetailScreenState extends State<ShopSaleDetailScreen> {
     if (url != null) {
       await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
     }
+  }
+
+  /// Plain-text invoice summary for WhatsApp etc. — no link (the print link
+  /// expires after 30 minutes) and «ر.ع» spelled out, since the receiver
+  /// doesn't have the rial-sign font.
+  String _shareText(ShopSale s) {
+    String t(String ar, String en) => tr(context, ar: ar, en: en);
+    final cur = t('ر.ع', 'OMR');
+    String money(num v) => t('${formatShopMoney(v)} $cur', '$cur ${formatShopMoney(v)}');
+    return [
+      t('فاتورة ${s.number}', 'Invoice ${s.number}'),
+      if (s.saleDate != null) t('التاريخ: ${s.saleDate}', 'Date: ${s.saleDate}'),
+      t('العميل: ${s.customerName}', 'Customer: ${s.customerName}'),
+      '',
+      for (final i in s.items)
+        '• ${i.name} — ${_qty(i.qty)} × ${formatShopMoney(i.unitPrice)} = ${formatShopMoney(i.lineTotal)}',
+      '',
+      if (s.discount > 0) t('الخصم: ${money(s.discount)}', 'Discount: ${money(s.discount)}'),
+      t('الإجمالي: ${money(s.total)}', 'Total: ${money(s.total)}'),
+      t('المدفوع: ${money(s.paid)}', 'Paid: ${money(s.paid)}'),
+      if (s.balance > 0) t('المتبقي: ${money(s.balance)}', 'Balance: ${money(s.balance)}'),
+    ].join('\n');
+  }
+
+  Future<void> _share() async {
+    final s = _sale;
+    if (s == null) return;
+    // iPad anchors the share sheet to the tapped button.
+    final box = _shareKey.currentContext?.findRenderObject() as RenderBox?;
+    await SharePlus.instance.share(ShareParams(
+      text: _shareText(s),
+      subject: s.number,
+      sharePositionOrigin:
+          box == null ? null : box.localToGlobal(Offset.zero) & box.size,
+    ));
   }
 
   @override
@@ -729,13 +784,29 @@ class _ShopSaleDetailScreenState extends State<ShopSaleDetailScreen> {
                       ),
                       SizedBox(height: ds.spacing.sm),
                     ],
-                    DSButton(
-                      label: _printing
-                          ? t('جارٍ التجهيز...', 'Preparing...')
-                          : t('طباعة / مشاركة', 'Print / share'),
-                      variant: DSButtonVariant.ghost,
-                      onPressed: _printing ? null : _print,
-                      expanded: true,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DSButton(
+                            label: _printing
+                                ? t('جارٍ التجهيز...', 'Preparing...')
+                                : t('طباعة', 'Print'),
+                            variant: DSButtonVariant.ghost,
+                            onPressed: _printing ? null : _print,
+                            expanded: true,
+                          ),
+                        ),
+                        SizedBox(width: ds.spacing.sm),
+                        Expanded(
+                          child: DSButton(
+                            key: _shareKey,
+                            label: t('مشاركة', 'Share'),
+                            variant: DSButtonVariant.ghost,
+                            onPressed: _share,
+                            expanded: true,
+                          ),
+                        ),
+                      ],
                     ),
                     SizedBox(height: ds.spacing.xl),
                   ],
@@ -814,7 +885,7 @@ class _ShopPaymentScreenState extends State<ShopPaymentScreen> {
           ),
           SizedBox(height: ds.spacing.md),
           _Label(t('المبلغ', 'Amount')),
-          _ShopInput(controller: _amount, number: true),
+          PlainInput(controller: _amount, number: true),
           SizedBox(height: ds.spacing.md),
           _Label(t('طريقة الدفع', 'Method')),
           _MethodPicker(
@@ -823,7 +894,7 @@ class _ShopPaymentScreenState extends State<ShopPaymentScreen> {
           ),
           SizedBox(height: ds.spacing.md),
           _Label(t('المرجع (اختياري)', 'Reference (optional)')),
-          _ShopInput(controller: _reference),
+          PlainInput(controller: _reference),
           if (_error != null) ...[
             SizedBox(height: ds.spacing.sm),
             _ErrorText(_error!),
@@ -1027,13 +1098,13 @@ class _ShopNewSaleScreenState extends State<ShopNewSaleScreen> {
             title: t('بيانات العميل', 'Customer'),
             children: [
               _Label(t('الاسم', 'Name')),
-              _ShopInput(controller: _customer),
+              PlainInput(controller: _customer),
               SizedBox(height: ds.spacing.sm),
               _Label(t('الهاتف (اختياري)', 'Phone (optional)')),
-              _ShopInput(controller: _phone, phone: true),
+              PlainInput(controller: _phone, phone: true),
               SizedBox(height: ds.spacing.sm),
               _Label(t('المنطقة (اختياري)', 'Area (optional)')),
-              _ShopInput(controller: _area),
+              PlainInput(controller: _area),
             ],
           ),
           SizedBox(height: ds.spacing.sm),
@@ -1100,14 +1171,14 @@ class _ShopNewSaleScreenState extends State<ShopNewSaleScreen> {
               ),
               SizedBox(height: ds.spacing.md),
               _Label(t('الخصم (اختياري)', 'Discount (optional)')),
-              _ShopInput(
+              PlainInput(
                 controller: _discount,
                 number: true,
                 onChanged: (_) => setState(() {}),
               ),
               SizedBox(height: ds.spacing.sm),
               _Label(t('ملاحظات (اختياري)', 'Notes (optional)')),
-              _ShopInput(controller: _notes),
+              PlainInput(controller: _notes),
               SizedBox(height: ds.spacing.md),
               _AmountRow(t('المجموع', 'Subtotal'), _subtotal),
               _AmountRow(t('الإجمالي', 'Total'), _total, bold: true),
@@ -1120,7 +1191,7 @@ class _ShopNewSaleScreenState extends State<ShopNewSaleScreen> {
               Row(
                 children: [
                   Expanded(
-                    child: _ShopInput(
+                    child: PlainInput(
                       controller: _payAmount,
                       number: true,
                       hint: t('المبلغ', 'Amount'),
@@ -1141,7 +1212,7 @@ class _ShopNewSaleScreenState extends State<ShopNewSaleScreen> {
                 onChanged: (m) => setState(() => _payMethod = m),
               ),
               SizedBox(height: ds.spacing.sm),
-              _ShopInput(
+              PlainInput(
                 controller: _payReference,
                 hint: t('المرجع (اختياري)', 'Reference (optional)'),
               ),
@@ -1217,7 +1288,7 @@ class _LineEditor extends StatelessWidget {
               ),
             ],
           ),
-          _ShopInput(
+          PlainInput(
             controller: line.name,
             hint: t('الوصف', 'Description'),
             onChanged: (_) => onChanged(),
@@ -1226,7 +1297,7 @@ class _LineEditor extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: _ShopInput(
+                child: PlainInput(
                   controller: line.qty,
                   number: true,
                   hint: t('الكمية', 'Qty'),
@@ -1235,7 +1306,7 @@ class _LineEditor extends StatelessWidget {
               ),
               SizedBox(width: ds.spacing.xs),
               Expanded(
-                child: _ShopInput(
+                child: PlainInput(
                   controller: line.price,
                   number: true,
                   hint: t('السعر', 'Price'),
@@ -1562,108 +1633,4 @@ class _ErrorText extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       DSText(text, role: DSTextRole.caption, color: const Color(0xFFEF4444));
-}
-
-/// Single-line text field (the app has no Material TextField).
-class _ShopInput extends StatefulWidget {
-  final TextEditingController controller;
-  final String? hint;
-  final bool number;
-  final bool phone;
-  final ValueChanged<String>? onChanged;
-  final ValueChanged<String>? onSubmitted;
-
-  const _ShopInput({
-    required this.controller,
-    this.hint,
-    this.number = false,
-    this.phone = false,
-    this.onChanged,
-    this.onSubmitted,
-  });
-
-  @override
-  State<_ShopInput> createState() => _ShopInputState();
-}
-
-class _ShopInputState extends State<_ShopInput> {
-  final FocusNode _focus = FocusNode();
-
-  @override
-  void initState() {
-    super.initState();
-    widget.controller.addListener(_onText);
-  }
-
-  @override
-  void didUpdateWidget(_ShopInput old) {
-    super.didUpdateWidget(old);
-    if (old.controller != widget.controller) {
-      old.controller.removeListener(_onText);
-      widget.controller.addListener(_onText);
-    }
-  }
-
-  @override
-  void dispose() {
-    widget.controller.removeListener(_onText);
-    _focus.dispose();
-    super.dispose();
-  }
-
-  // Rebuild to show/hide the hint as text comes and goes.
-  void _onText() => setState(() {});
-
-  @override
-  Widget build(BuildContext context) {
-    final ds = DSProvider.of(context);
-    final rtl = ds.textDirection == TextDirection.rtl;
-    return GestureDetector(
-      onTap: _focus.requestFocus,
-      child: Container(
-        padding: EdgeInsetsDirectional.symmetric(
-            horizontal: ds.spacing.md, vertical: ds.spacing.sm),
-        decoration: BoxDecoration(
-          color: ds.colors.surfaceAlt,
-          borderRadius: BorderRadius.circular(ds.radii.medium),
-          border: Border.all(color: ds.colors.border, width: 1.2),
-        ),
-        child: Stack(
-          children: [
-            if (widget.hint != null && widget.controller.text.isEmpty)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: DSText(widget.hint!,
-                        role: DSTextRole.body,
-                        color: ds.colors.textMuted,
-                        maxLines: 1),
-                  ),
-                ),
-              ),
-            EditableText(
-              controller: widget.controller,
-              focusNode: _focus,
-              style: ds.typography.body.copyWith(color: ds.colors.textPrimary),
-              cursorColor: ds.colors.primary,
-              backgroundCursorColor: ds.colors.textMuted,
-              keyboardType: widget.number
-                  ? const TextInputType.numberWithOptions(decimal: true)
-                  : widget.phone
-                      ? TextInputType.phone
-                      : TextInputType.text,
-              textInputAction: widget.onSubmitted != null
-                  ? TextInputAction.search
-                  : TextInputAction.done,
-              maxLines: 1,
-              onChanged: widget.onChanged,
-              onSubmitted: widget.onSubmitted,
-              textAlign: rtl ? TextAlign.right : TextAlign.left,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

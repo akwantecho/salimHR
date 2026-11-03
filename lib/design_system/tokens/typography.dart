@@ -24,7 +24,10 @@ class DSTypography {
     // emoji render as empty boxes unless we name them here. 'Noto Color Emoji'
     // is Android's system emoji font; 'Apple Color Emoji' is iOS's. Neither is
     // bundled — the OS provides them, so this adds no app size.
+    // 'OmrSymbol' only holds the Omani rial sign (U+E900), so no other glyph
+    // ever falls through to it.
     const fontFallback = <String>[
+      'OmrSymbol',
       'NotoSansArabic',
       'NotoSans',
       'Noto Color Emoji',

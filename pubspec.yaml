@@ -55,6 +55,7 @@ dependencies:
   open_filex: ^4.5.0
   url_launcher: ^6.3.2
   package_info_plus: ^8.1.1
+  share_plus: ^12.0.2
 
 dev_dependencies:
   json_serializable: ^6.8.0
@@ -108,3 +109,7 @@ flutter:
     - family: NotoSansArabic
       fonts:
         - asset: assets/fonts/NotoSansArabic/NotoSansArabic-Regular.ttf
+    # Official Omani rial sign, drawn on U+E900 (see lib/utils/currency.dart).
+    - family: OmrSymbol
+      fonts:
+        - asset: assets/fonts/omr-symbol.ttf

@@ -12,6 +12,7 @@ import '../../services/api_provider.dart';
 import '../i18n.dart';
 import '../widgets/attachment_picker.dart';
 import '../widgets/simple_markdown.dart';
+import '../../utils/currency.dart';
 
 /// A single chat turn with «د. أليكس».
 class _Msg {
@@ -267,7 +268,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   }
 
   void _copy(int index) {
-    Clipboard.setData(ClipboardData(text: _messages[index].content));
+    // The rial sign only renders with the app's font — paste it as «ر.ع».
+    Clipboard.setData(ClipboardData(
+        text: _messages[index].content.replaceAll(omrSign, 'ر.ع')));
     _copiedTimer?.cancel();
     setState(() => _copiedIndex = index);
     _copiedTimer = Timer(const Duration(milliseconds: 1500), () {

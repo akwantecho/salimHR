@@ -3,6 +3,8 @@
 /// shop-only «موظف مبيعات» account and by admins (shop.manage).
 library;
 
+import '../utils/currency.dart';
+
 num _num(dynamic v) => v is num ? v : (num.tryParse('${v ?? ''}') ?? 0);
 
 String? _str(dynamic v) =>
@@ -21,14 +23,14 @@ class ShopSummary {
     this.todayTotal = 0,
     this.todayCount = 0,
     this.unpaidCount = 0,
-    this.currency = 'ر.ع',
+    this.currency = omrSign,
   });
 
   factory ShopSummary.fromJson(Map<String, dynamic> json) => ShopSummary(
     todayTotal: _num(json['today_total']),
     todayCount: _num(json['today_count']).toInt(),
     unpaidCount: _num(json['unpaid_count']).toInt(),
-    currency: _str(json['currency']) ?? 'ر.ع',
+    currency: _str(json['currency']) ?? omrSign,
   );
 }
 

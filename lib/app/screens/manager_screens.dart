@@ -8,6 +8,7 @@ import '../../design_system/primitives/ds_text.dart';
 import '../../models/models.dart';
 import '../../models/reception.dart';
 import '../../services/api_provider.dart';
+import '../../utils/currency.dart';
 import '../../utils/numeric.dart';
 import '../../utils/time_format.dart';
 import '../app_state.dart';
@@ -19,6 +20,7 @@ import '../widgets/reason_prompt.dart';
 import 'ai_assistant_screen.dart';
 import 'daily_report_screen.dart';
 import 'manager_requests_screens.dart';
+import 'purchase_screens.dart';
 import 'shop_screens.dart';
 import 'reception_screens.dart'
     show
@@ -294,20 +296,24 @@ class _ManagerHomeScreenState extends State<ManagerHomeScreen> {
                         ),
                       ),
                     ),
-                    SizedBox(width: ds.spacing.sm),
-                    Expanded(
-                      child: _MgrLink(
-                        label: t('إشعار', 'Notify'),
-                        icon: LineIconType.bell,
-                        color: const Color(0xFF06B6D4),
-                        onTap: () => Navigator.of(context).push(
-                          PageRouteBuilder(
-                            pageBuilder: (context, _, _) =>
-                                const ReceptionNotifyScreen(),
+                    if (context.authService.currentUser
+                            ?.canSendNotifications ??
+                        false) ...[
+                      SizedBox(width: ds.spacing.sm),
+                      Expanded(
+                        child: _MgrLink(
+                          label: t('إشعار', 'Notify'),
+                          icon: LineIconType.bell,
+                          color: const Color(0xFF06B6D4),
+                          onTap: () => Navigator.of(context).push(
+                            PageRouteBuilder(
+                              pageBuilder: (context, _, _) =>
+                                  const ReceptionNotifyScreen(),
+                            ),
                           ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
                 SizedBox(height: ds.spacing.sm),
@@ -432,6 +438,22 @@ class _ManagerHomeScreenState extends State<ManagerHomeScreen> {
                     ],
                   ],
                 ),
+                if (context.authService.currentUser?.canManageAccounting ??
+                    false) ...[
+                  SizedBox(height: ds.spacing.sm),
+                  _MgrLink(
+                    label: t('أوامر الشراء — بانتظار الأسعار',
+                        'Purchase orders — waiting for prices'),
+                    icon: LineIconType.chart,
+                    color: const Color(0xFF14B8A6),
+                    onTap: () => Navigator.of(context).push(
+                      PageRouteBuilder(
+                        pageBuilder: (context, _, _) =>
+                            const PurchaseDraftsScreen(),
+                      ),
+                    ),
+                  ),
+                ],
                 SizedBox(height: ds.spacing.lg),
 
                 // Today's schedule acknowledgements
@@ -1571,7 +1593,7 @@ class _ManagerReportsScreenState extends State<ManagerReportsScreen> {
           '${bonusesSummary['total_entries'] ?? 0} entries',
         ),
         value: '${totalBonuses.toStringAsFixed(0)}',
-        change: t('ر.ع', 'OMR'),
+        change: omrSign,
         color: const Color(0xFF10B981),
         icon: LineIconType.bookmark,
         chartData: [0.3, 0.5, 0.4, 0.7, 0.8, 0.9],
@@ -1580,7 +1602,7 @@ class _ManagerReportsScreenState extends State<ManagerReportsScreen> {
         title: t('تقارير الخصومات', 'Deduction Reports'),
         subtitle: t('من المكافآت والخصومات', 'From bonuses & deductions'),
         value: '${totalDeductions.toStringAsFixed(0)}',
-        change: t('ر.ع', 'OMR'),
+        change: omrSign,
         color: const Color(0xFFEF4444),
         icon: LineIconType.chart,
         chartData: [0.8, 0.7, 0.6, 0.5, 0.4, 0.3],
@@ -2529,7 +2551,7 @@ class _ManagerInvoicesScreenState extends State<ManagerInvoicesScreen> {
   String _money(double v) {
     final s = v.toStringAsFixed(3).replaceAllMapped(
         RegExp(r'(\d)(?=(\d{3})+\.)'), (m) => '${m[1]},');
-    return tr(context, ar: '$s ر.ع', en: 'OMR $s');
+    return tr(context, ar: '$s $omrSign', en: '$omrSign $s');
   }
 
   @override

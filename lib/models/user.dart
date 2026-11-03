@@ -70,6 +70,13 @@ class User extends Equatable {
   bool get canUseShop =>
       shopOnly || hasPermission('shop.sell') || hasPermission('shop.manage');
 
+  /// Can use the «إشعار» (send notification) screen.
+  bool get canSendNotifications =>
+      hasPermission('notifications.send') || isAdmin;
+
+  /// Can price purchase orders and post them as expenses.
+  bool get canManageAccounting => hasPermission('accounting.manage');
+
   /// Check if user is an admin
   bool get isAdmin => hasRole('Admin');
 
