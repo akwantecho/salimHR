@@ -56,6 +56,25 @@ class PurchaseService extends ChangeNotifier {
     }
   }
 
+  /// Makes a draft purchase order by hand for an inventory request that got
+  /// none automatically: every item goes under [supplierId] at catalogue cost
+  /// (0 when unknown). 422 when the request already has one or its status
+  /// doesn't allow it.
+  Future<PurchaseOrder?> createFromRequest(int requestId, int supplierId) async {
+    _error = null;
+    try {
+      final r = await _client.post<Map<String, dynamic>>(
+        '/inventory/requests/$requestId/purchase-order',
+        data: {'supplier_id': supplierId},
+      );
+      final data = (r.data?['data'] as Map?)?.cast<String, dynamic>();
+      return data == null ? null : PurchaseOrder.fromJson(data);
+    } on DioException catch (e) {
+      _handleError(e);
+      return null;
+    }
+  }
+
   Future<List<NamedRef>> fetchSuppliers() async {
     _error = null;
     try {

@@ -32,6 +32,82 @@ Future<String?> openPurchaseOrder(BuildContext context, int id) =>
       PageRouteBuilder(pageBuilder: (_, _, _) => PurchaseOrderScreen(orderId: id)),
     );
 
+/// «إنشاء أمر شراء» for an inventory request that got none automatically:
+/// pick the supplier, create the draft, then straight into pricing it.
+/// Returns the text to show and whether it's an error (null if cancelled).
+Future<({String text, bool error})?> createPurchaseOrderForRequest(
+  BuildContext context,
+  int requestId,
+) async {
+  final supplier = await Navigator.of(context).push<NamedRef>(
+    PageRouteBuilder(pageBuilder: (_, _, _) => const _SupplierPicker()),
+  );
+  if (supplier == null || !context.mounted) return null;
+  final svc = context.purchaseService;
+  final order = await svc.createFromRequest(requestId, supplier.id);
+  if (!context.mounted) return null;
+  if (order == null) {
+    return (text: svc.error ?? tr(context, ar: 'تعذّر الإنشاء', en: 'Could not create'), error: true);
+  }
+  final message = await openPurchaseOrder(context, order.id);
+  return message == null ? null : (text: message, error: false);
+}
+
+class _SupplierPicker extends StatefulWidget {
+  const _SupplierPicker();
+
+  @override
+  State<_SupplierPicker> createState() => _SupplierPickerState();
+}
+
+class _SupplierPickerState extends State<_SupplierPicker> {
+  bool _loading = true;
+  List<NamedRef> _suppliers = [];
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    final svc = context.purchaseService;
+    final suppliers = await svc.fetchSuppliers();
+    if (!mounted) return;
+    setState(() {
+      _suppliers = suppliers;
+      _error = svc.error;
+      _loading = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ds = DSProvider.of(context);
+    String t(String ar, String en) => tr(context, ar: ar, en: en);
+    return _Page(
+      title: t('اختر المورد', 'Choose supplier'),
+      child: _loading
+          ? const ShimmerLoading()
+          : _suppliers.isEmpty
+              ? Center(child: _ErrorText(_error ?? t('لا يوجد موردين', 'No suppliers')))
+              : ListView.separated(
+                  itemCount: _suppliers.length,
+                  separatorBuilder: (_, _) => SizedBox(height: ds.spacing.sm),
+                  itemBuilder: (context, i) => GestureDetector(
+                    onTap: () => Navigator.of(context).pop(_suppliers[i]),
+                    behavior: HitTestBehavior.opaque,
+                    child: DSCard(
+                      padding: EdgeInsetsDirectional.all(ds.spacing.md),
+                      child: DSText(_suppliers[i].name, role: DSTextRole.title),
+                    ),
+                  ),
+                ),
+    );
+  }
+}
+
 // ==================== DRAFTS LIST ====================
 
 /// «أوامر شراء بانتظار الأسعار» — drafts still to be priced and posted.

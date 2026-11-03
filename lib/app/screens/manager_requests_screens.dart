@@ -250,18 +250,56 @@ class _ManagerInventoryRequestsScreenState
     // hand on the web.
     final po = updated.purchaseOrder;
     if (po == null) {
-      setState(() => _notice = tr(context,
-          ar: 'حوّله لأمر شراء من الويب',
-          en: 'Convert it to a purchase order on the web'));
+      // The card is gone from the list, so offer it right here.
+      final create = await showConfirmDialog(
+        context,
+        title: tr(context, ar: 'إنشاء أمر شراء', en: 'Create purchase order'),
+        message: tr(context,
+            ar: 'ما انعمل أمر شراء تلقائياً لهذا الطلب (أصناف من أكثر من مورد أو بدون تكلفة). تبي تنشئه الحين؟',
+            en: 'No purchase order was made automatically (items from several suppliers or without cost). Create one now?'),
+        confirmLabel: tr(context, ar: 'إنشاء أمر شراء', en: 'Create'),
+      );
+      if (create == true && mounted) await _openPurchaseOrder(updated);
     } else if (po.editable) {
       final message = await openPurchaseOrder(context, po.id);
       if (mounted && message != null) setState(() => _notice = message);
     }
   }
 
+  /// «إنشاء أمر شراء» when the request has none, otherwise open the existing
+  /// one («إكمال أمر الشراء», or read-only once posted).
+  Future<void> _openPurchaseOrder(InventoryRequest req) async {
+    final po = req.purchaseOrder;
+    setState(() {
+      _notice = null;
+      _error = null;
+    });
+    if (po == null) {
+      final result = await createPurchaseOrderForRequest(context, req.id);
+      if (!mounted || result == null) {
+        if (mounted) _load();
+        return;
+      }
+      setState(() {
+        if (result.error) {
+          _error = result.text;
+        } else {
+          _notice = result.text;
+        }
+      });
+    } else {
+      final message = await openPurchaseOrder(context, po.id);
+      if (!mounted) return;
+      if (message != null) setState(() => _notice = message);
+    }
+    _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     String t(String ar, String en) => tr(context, ar: ar, en: en);
+    final canPrice =
+        context.authService.currentUser?.canManageAccounting ?? false;
     return _RequestsShell(
       title: t('طلبات المخزون', 'Inventory Requests'),
       loading: _loading,
@@ -275,6 +313,13 @@ class _ManagerInventoryRequestsScreenState
             request: r,
             busy: _busy.contains(r.id),
             onPurchased: () => _purchased(r),
+            // Pricing/posting is accounting.manage; a new (submitted)
+            // request isn't eligible for a purchase order yet.
+            onPurchaseOrder: canPrice &&
+                    (r.purchaseOrder != null ||
+                        r.status == InventoryRequestStatus.approved)
+                ? () => _openPurchaseOrder(r)
+                : null,
           ),
       ],
     );
@@ -285,11 +330,13 @@ class _InventoryRequestCard extends StatelessWidget {
   final InventoryRequest request;
   final bool busy;
   final VoidCallback onPurchased;
+  final VoidCallback? onPurchaseOrder;
 
   const _InventoryRequestCard({
     required this.request,
     required this.busy,
     required this.onPurchased,
+    this.onPurchaseOrder,
   });
 
   @override
@@ -383,6 +430,18 @@ class _InventoryRequestCard extends StatelessWidget {
             ),
             onPressed: busy ? null : onPurchased,
           ),
+          if (onPurchaseOrder != null) ...[
+            SizedBox(height: ds.spacing.sm),
+            DSButton(
+              label: r.purchaseOrder == null
+                  ? t('إنشاء أمر شراء', 'Create purchase order')
+                  : r.purchaseOrder!.editable
+                      ? t('إكمال أمر الشراء', 'Complete purchase order')
+                      : t('مرحّل كمصروف', 'Posted as expense'),
+              variant: DSButtonVariant.ghost,
+              onPressed: busy ? null : onPurchaseOrder,
+            ),
+          ],
         ],
       ),
     );
