@@ -19,6 +19,7 @@ import '../widgets/confirm_dialog.dart';
 import '../widgets/reason_prompt.dart';
 import 'ai_assistant_screen.dart';
 import 'daily_report_screen.dart';
+import 'expense_screens.dart';
 import 'manager_requests_screens.dart';
 import 'purchase_screens.dart';
 import 'shop_screens.dart';
@@ -342,6 +343,20 @@ class _ManagerHomeScreenState extends State<ManagerHomeScreen> {
                           PageRouteBuilder(
                             pageBuilder: (context, _, _) =>
                                 const AdminExpenseScreen(),
+                          ),
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: ds.spacing.sm),
+                    Expanded(
+                      child: _MgrLink(
+                        label: t('فواتير المصروفات', 'Expense Invoices'),
+                        icon: LineIconType.bookmark,
+                        color: const Color(0xFFEF4444),
+                        onTap: () => Navigator.of(context).push(
+                          PageRouteBuilder(
+                            pageBuilder: (context, _, _) =>
+                                const ExpensesScreen(),
                           ),
                         ),
                       ),
@@ -3131,7 +3146,11 @@ class _ReplySheetState extends State<_ReplySheet> {
 /// Record an expense from the phone (goes to the web accounting flow). The
 /// invoice image can be captured or uploaded — the fast part.
 class AdminExpenseScreen extends StatefulWidget {
-  const AdminExpenseScreen({super.key});
+  /// When set, the screen edits this expense instead of recording a new one
+  /// (and pops `true` after saving).
+  final ExpenseEntry? expense;
+
+  const AdminExpenseScreen({super.key, this.expense});
 
   @override
   State<AdminExpenseScreen> createState() => _AdminExpenseScreenState();
@@ -3152,9 +3171,26 @@ class _AdminExpenseScreenState extends State<AdminExpenseScreen> {
   String? _message;
   bool _ok = false;
 
+  bool get _editing => widget.expense != null;
+
+  /// Chip selection; the stored «bank_transfer» shows as the bank chip.
+  bool _isPayment(String chip) =>
+      _payment == chip || (chip == 'bank' && _payment == 'bank_transfer');
+
   @override
   void initState() {
     super.initState();
+    final e = widget.expense;
+    if (e != null) {
+      _vendor.text = e.vendorName ?? '';
+      _desc.text = e.description ?? '';
+      _before.text = e.amountBeforeVat.toStringAsFixed(3);
+      _vat.text = e.vatAmount.toStringAsFixed(3);
+      _date = DateTime.tryParse(e.expenseDate) ?? _date;
+      // Keep the stored method as-is (it may be one the chips don't name,
+      // e.g. bank_transfer) so saving doesn't silently switch it to cash.
+      if (e.paymentMethod != null) _payment = e.paymentMethod!;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
@@ -3170,9 +3206,11 @@ class _AdminExpenseScreenState extends State<AdminExpenseScreen> {
   Future<void> _load() async {
     final cats = await context.hrService.fetchExpenseCategories();
     if (!mounted) return;
+    final editingId = widget.expense?.categoryId;
     setState(() {
       _categories = cats;
-      _category = cats.isNotEmpty ? cats.first : null;
+      _category = cats.where((c) => c.id == editingId).firstOrNull ??
+          (cats.isNotEmpty ? cats.first : null);
       _loading = false;
     });
   }
@@ -3200,7 +3238,33 @@ class _AdminExpenseScreenState extends State<AdminExpenseScreen> {
       _submitting = true;
       _message = null;
     });
-    final ok = await context.hrService.submitExpense(
+    final hr = context.hrService;
+    if (_editing) {
+      final ok = await hr.updateExpense(
+        widget.expense!.id,
+        expenseDate: _dateStr,
+        categoryId: _category!.id,
+        amountBeforeVat: before,
+        vatAmount: double.tryParse(normalizeNumeric(_vat.text)) ?? 0,
+        vendorName: _vendor.text.trim(),
+        description: _desc.text.trim(),
+        paymentMethod: _payment,
+        receiptBytes: _receipt?.bytes,
+        receiptFilename: _receipt?.filename,
+      );
+      if (!mounted) return;
+      if (ok) {
+        Navigator.of(context).pop(true);
+        return;
+      }
+      setState(() {
+        _submitting = false;
+        _ok = false;
+        _message = hr.error ?? tr(context, ar: 'تعذّر الحفظ', en: 'Could not save');
+      });
+      return;
+    }
+    final ok = await hr.submitExpense(
       expenseDate: _dateStr,
       categoryId: _category!.id,
       amountBeforeVat: before,
@@ -3254,7 +3318,10 @@ class _AdminExpenseScreenState extends State<AdminExpenseScreen> {
                         size: ds.spacing.lg),
                   ),
                   SizedBox(width: ds.spacing.md),
-                  DSText(t('تسجيل مصروف', 'Record Expense'),
+                  DSText(
+                      _editing
+                          ? t('تعديل مصروف', 'Edit Expense')
+                          : t('تسجيل مصروف', 'Record Expense'),
                       role: DSTextRole.headline),
                 ],
               ),
@@ -3413,7 +3480,7 @@ class _AdminExpenseScreenState extends State<AdminExpenseScreen> {
                                         horizontal: ds.spacing.md,
                                         vertical: ds.spacing.xs),
                                     decoration: BoxDecoration(
-                                      color: _payment == pm[0]
+                                      color: _isPayment(pm[0])
                                           ? ds.colors.primary
                                           : ds.colors.surfaceAlt,
                                       borderRadius:
@@ -3423,7 +3490,7 @@ class _AdminExpenseScreenState extends State<AdminExpenseScreen> {
                                     ),
                                     child: DSText(isAr ? pm[1] : pm[2],
                                         role: DSTextRole.caption,
-                                        color: _payment == pm[0]
+                                        color: _isPayment(pm[0])
                                             ? const Color(0xFFFFFFFF)
                                             : ds.colors.textPrimary),
                                   ),
@@ -3442,7 +3509,9 @@ class _AdminExpenseScreenState extends State<AdminExpenseScreen> {
                           DSButton(
                             label: _submitting
                                 ? t('جارٍ الحفظ...', 'Saving...')
-                                : t('تسجيل المصروف', 'Record Expense'),
+                                : _editing
+                                    ? t('حفظ التعديل', 'Save changes')
+                                    : t('تسجيل المصروف', 'Record Expense'),
                             onPressed: _submitting ? null : _submit,
                             expanded: true,
                             size: DSButtonSize.large,

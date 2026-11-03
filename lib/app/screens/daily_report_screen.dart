@@ -9,6 +9,7 @@ import '../../models/models.dart';
 import '../../services/api_provider.dart';
 import '../i18n.dart';
 import '../ui/blocks.dart';
+import '../widgets/confirm_dialog.dart';
 
 /// Format a report's business day as `YYYY-MM-DD`.
 String _fmtDate(DateTime d) =>
@@ -283,6 +284,7 @@ class _DailyReportsInboxScreenState extends State<DailyReportsInboxScreen> {
   bool _loading = true;
   List<DailyReport> _reports = [];
   final Set<int> _marking = {};
+  String? _error;
 
   static const _green = Color(0xFF059669);
 
@@ -298,6 +300,30 @@ class _DailyReportsInboxScreenState extends State<DailyReportsInboxScreen> {
     setState(() {
       _reports = reports;
       _loading = false;
+    });
+  }
+
+  Future<void> _delete(DailyReport report) async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: tr(context, ar: 'حذف التقرير', en: 'Delete report'),
+      message: tr(context,
+          ar: 'حذف تقرير ${report.authorName ?? ''} نهائياً؟',
+          en: 'Delete this report permanently?'),
+      confirmLabel: tr(context, ar: 'حذف', en: 'Delete'),
+      destructive: true,
+    );
+    if (confirmed != true || !mounted) return;
+    final hr = context.hrService;
+    final ok = await hr.deleteDailyReport(report.id);
+    if (!mounted) return;
+    setState(() {
+      if (ok) {
+        _reports.removeWhere((r) => r.id == report.id);
+        _error = null;
+      } else {
+        _error = hr.error;
+      }
     });
   }
 
@@ -332,6 +358,7 @@ class _DailyReportsInboxScreenState extends State<DailyReportsInboxScreen> {
     final ds = DSProvider.of(context);
     String t(String ar, String en) => tr(context, ar: ar, en: en);
     final unread = _reports.where((r) => !r.isRead).length;
+    final canDelete = context.authService.currentUser?.isAdmin ?? false;
 
     return Container(
       color: ds.colors.background,
@@ -376,6 +403,11 @@ class _DailyReportsInboxScreenState extends State<DailyReportsInboxScreen> {
                     ),
                 ],
               ),
+              if (_error != null) ...[
+                SizedBox(height: ds.spacing.sm),
+                DSText(_error!,
+                    role: DSTextRole.caption, color: const Color(0xFFEF4444)),
+              ],
               SizedBox(height: ds.spacing.md),
               Expanded(
                 child: _loading
@@ -397,6 +429,9 @@ class _DailyReportsInboxScreenState extends State<DailyReportsInboxScreen> {
                               marking: _marking.contains(_reports[i].id),
                               green: _green,
                               onMarkRead: () => _markRead(_reports[i]),
+                              onDelete: canDelete
+                                  ? () => _delete(_reports[i])
+                                  : null,
                             ),
                           ),
               ),
@@ -413,12 +448,14 @@ class _AdminReportCard extends StatelessWidget {
   final bool marking;
   final Color green;
   final VoidCallback onMarkRead;
+  final VoidCallback? onDelete;
 
   const _AdminReportCard({
     required this.report,
     required this.marking,
     required this.green,
     required this.onMarkRead,
+    this.onDelete,
   });
 
   @override
@@ -443,6 +480,21 @@ class _AdminReportCard extends StatelessWidget {
                 role: DSTextRole.caption,
                 color: ds.colors.textMuted,
               ),
+              if (onDelete != null) ...[
+                SizedBox(width: ds.spacing.sm),
+                GestureDetector(
+                  onTap: onDelete,
+                  behavior: HitTestBehavior.opaque,
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.all(ds.spacing.xs / 2),
+                    child: DSLineIcon(
+                      type: LineIconType.trash,
+                      color: const Color(0xFFEF4444),
+                      size: ds.spacing.md,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
           SizedBox(height: ds.spacing.xs),

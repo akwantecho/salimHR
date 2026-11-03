@@ -723,6 +723,114 @@ class HRService extends ChangeNotifier {
     }
   }
 
+  /// Admin: one month's expenses (YYYY-MM) with totals, optionally one
+  /// category. Backed by `GET /api/admin/expenses`. Null on failure.
+  Future<ExpenseMonth?> fetchExpenses({
+    required String month,
+    int? categoryId,
+  }) async {
+    _error = null;
+    try {
+      final r = await _client.get<Map<String, dynamic>>(
+        '/admin/expenses',
+        queryParameters: {'month': month, 'category_id': ?categoryId},
+      );
+      return ExpenseMonth.fromJson(r.data ?? const {});
+    } on DioException catch (e) {
+      _handleError(e);
+      return null;
+    }
+  }
+
+  Future<ExpenseEntry?> fetchExpense(int id) async {
+    _error = null;
+    try {
+      final r = await _client.get<Map<String, dynamic>>('/admin/expenses/$id');
+      final data = (r.data?['data'] as Map?)?.cast<String, dynamic>();
+      return data == null ? null : ExpenseEntry.fromJson(data);
+    } on DioException catch (e) {
+      _handleError(e);
+      return null;
+    }
+  }
+
+  /// Admin: edit an expense (multipart; a new receipt replaces the old one).
+  /// The server re-posts it to the GL like the web panel.
+  Future<bool> updateExpense(
+    int id, {
+    required String expenseDate,
+    required int categoryId,
+    required double amountBeforeVat,
+    required double vatAmount,
+    String? vendorName,
+    String? description,
+    String? paymentMethod,
+    Uint8List? receiptBytes,
+    String? receiptFilename,
+  }) async {
+    _error = null;
+    try {
+      final map = <String, dynamic>{
+        'expense_date': expenseDate,
+        'category_id': categoryId,
+        'amount_before_vat': amountBeforeVat,
+        'vat_amount': vatAmount,
+        'total_amount': amountBeforeVat + vatAmount,
+        'vendor_name': vendorName ?? '',
+        'description': description ?? '',
+        'payment_method': ?paymentMethod,
+        if (receiptBytes != null && receiptFilename != null)
+          'receipt':
+              MultipartFile.fromBytes(receiptBytes, filename: receiptFilename),
+      };
+      await _client.post('/admin/expenses/$id', data: FormData.fromMap(map));
+      return true;
+    } on DioException catch (e) {
+      _handleError(e);
+      return false;
+    }
+  }
+
+  /// Admin: post a draft expense to the GL.
+  Future<bool> postExpense(int id) async {
+    _error = null;
+    try {
+      await _client.post('/admin/expenses/$id/post');
+      return true;
+    } on DioException catch (e) {
+      _handleError(e);
+      return false;
+    }
+  }
+
+  /// Admin only: permanently delete an expense (for entries that never
+  /// happened — tests, duplicates).
+  Future<bool> deleteExpense(int id) async {
+    _error = null;
+    try {
+      await _client.delete('/admin/expenses/$id');
+      return true;
+    } on DioException catch (e) {
+      _handleError(e);
+      return false;
+    }
+  }
+
+  /// A signed link to the printable month-end expenses report.
+  Future<String?> fetchExpensesReportLink(String month) async {
+    _error = null;
+    try {
+      final r = await _client.get<Map<String, dynamic>>(
+        '/admin/expenses/report-link',
+        queryParameters: {'month': month},
+      );
+      return (r.data?['data'] as Map?)?['url'] as String?;
+    } on DioException catch (e) {
+      _handleError(e);
+      return null;
+    }
+  }
+
   /// Fetch the physical examination for an appointment (creates a draft shape
   /// when none exists). Backed by `GET /api/appointments/{id}/physical-exam`.
   Future<PhysicalExam?> fetchPhysicalExam(int appointmentId) async {
@@ -1077,6 +1185,19 @@ class HRService extends ChangeNotifier {
   /// Admin marks a daily report as read (proof of having seen it). The server
   /// stamps read_at/read_by and notifies the author. Backed by
   /// `POST /api/reports/daily/{id}/read`. Returns the read timestamp on success.
+  /// Admin: permanently delete a daily report. Backed by
+  /// `DELETE /api/reports/daily/{id}`.
+  Future<bool> deleteDailyReport(int id) async {
+    _error = null;
+    try {
+      await _client.delete('/reports/daily/$id');
+      return true;
+    } on DioException catch (e) {
+      _handleError(e);
+      return false;
+    }
+  }
+
   Future<DateTime?> markDailyReportRead(int id) async {
     try {
       final r =
