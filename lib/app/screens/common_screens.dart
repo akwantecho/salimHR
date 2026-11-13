@@ -704,8 +704,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           ),
                         ),
                         SizedBox(width: ds.spacing.sm),
-                        // Specialists see "Bonuses"; other roles see "Inventory".
-                        if (widget.role == UserRole.specialist)
+                        // Specialists and the marketing officer see "Bonuses";
+                        // other roles see "Inventory".
+                        if (widget.role == UserRole.specialist ||
+                            widget.role == UserRole.marketing)
                           GestureDetector(
                             onTap: () =>
                                 setState(() => _selectedFilter = 'bonus'),

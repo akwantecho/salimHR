@@ -5,9 +5,13 @@ import '../../../design_system/ds_provider.dart';
 import '../../../design_system/primitives/ds_card.dart';
 import '../../../design_system/primitives/ds_text.dart';
 import '../../../models/marketing.dart';
+import '../../../models/promo_banner.dart';
 import '../../../services/api_provider.dart';
+import '../../app_state.dart';
 import '../../i18n.dart';
 import '../../ui/blocks.dart';
+import '../specialist_requests.dart' show LeaveRequestScreen;
+import '../specialist_screens.dart' show PromoBannerCarousel;
 import 'mk_common.dart';
 import 'mk_leads.dart';
 import 'mk_more.dart';
@@ -41,6 +45,7 @@ class MkHomeScreen extends StatefulWidget {
 class _MkHomeScreenState extends State<MkHomeScreen> {
   MkSummary? _summary;
   MkOptions _options = const MkOptions();
+  List<PromoBanner> _banners = [];
   bool _loading = true;
   String? _error;
   String? _notice;
@@ -51,11 +56,22 @@ class _MkHomeScreenState extends State<MkHomeScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
+  /// The officer's own account (not an admin browsing the section): gets
+  /// the staff extras — banners and a leave request — like other employees.
+  bool get _isOfficer => context.authService.currentUser?.marketingOnly ?? false;
+
   Future<void> _load() async {
     final svc = context.marketingService;
-    final results = await Future.wait([svc.loadOptions(), svc.summary()]);
+    final hr = context.hrService;
+    final lang = AppScope.of(context).locale.languageCode;
+    final results = await Future.wait<Object?>([
+      svc.loadOptions(),
+      svc.summary(),
+      if (_isOfficer) hr.fetchPromoBanners(lang: lang),
+    ]);
     if (!mounted) return;
     setState(() {
+      if (results.length > 2) _banners = results[2] as List<PromoBanner>;
       _options = (results[0] as MkOptions?) ?? _options;
       _summary = results[1] as MkSummary? ?? _summary;
       _error = results[1] == null ? svc.error : null;
@@ -86,12 +102,23 @@ class _MkHomeScreenState extends State<MkHomeScreen> {
       (t('بنك الأفكار', 'Idea bank'), LineIconType.heart, const Color(0xFFF59E0B), const MkIdeasScreen()),
       (t('الميزانية', 'Budget'), LineIconType.chart, const Color(0xFF10B981), const MkBudgetScreen()),
       (t('المناسبات', 'Occasions'), LineIconType.bookmark, const Color(0xFFEF4444), const MkOccasionsScreen()),
+      if (_isOfficer)
+        (
+          t('طلب إجازة', 'Leave request'),
+          LineIconType.calendar,
+          const Color(0xFF6366F1),
+          Builder(builder: (ctx) => LeaveRequestScreen(onBack: () => Navigator.of(ctx).pop())),
+        ),
       if (_options.canApprovePosts)
         (t('بانتظار موافقتك', 'To approve'), LineIconType.check, const Color(0xFFF97316), const MkAwaitingReviewScreen()),
     ];
 
     return ListView(
       children: [
+        if (_banners.isNotEmpty) ...[
+          PromoBannerCarousel(banners: _banners),
+          SizedBox(height: ds.spacing.md),
+        ],
         MkMessage(_error),
         MkMessage(_notice, error: false),
         // Quick links, 3 per row.

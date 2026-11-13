@@ -147,9 +147,19 @@ class AppNotification extends Equatable {
 
   /// True for a new inventory request awaiting the admin's approval (not the
   /// approved/rejected result sent back to the requester).
+  /// "Done" notices (the work already happened) — informational, so they
+  /// mustn't open the open-requests lists like a new request would.
+  static const _doneTypes = {
+    'inventory_purchased',
+    'inventory_purchased_desk',
+    'maintenance_done',
+    'maintenance_status',
+    'maintenance_assigned',
+  };
+
   bool get isPendingInventoryRequest =>
       !isReplyOrDecision &&
-      rawType != 'inventory_purchased' &&
+      !_doneTypes.contains(rawType) &&
       (((rawType?.contains('inventory') ?? false) &&
               type != NotificationType.inventoryLow) ||
           data?['inventory_request_id'] != null);
@@ -158,8 +168,7 @@ class AppNotification extends Equatable {
   bool get isMaintenanceRequest =>
       rawType == 'maintenance_request' ||
       (!isReplyOrDecision &&
-          rawType != 'maintenance_status' &&
-          rawType != 'maintenance_assigned' &&
+          !_doneTypes.contains(rawType) &&
           data?['maintenance_request_id'] != null);
 
   /// The marketing record a notification points at: (kind, id) where kind
