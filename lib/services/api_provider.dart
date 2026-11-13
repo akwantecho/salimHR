@@ -6,6 +6,7 @@ import 'auth_service.dart';
 import 'firebase_push_service.dart';
 import 'hr_service.dart';
 import 'inventory_service.dart';
+import 'marketing_service.dart';
 import 'notifications_service.dart';
 import 'payroll_service.dart';
 import 'purchase_service.dart';
@@ -56,6 +57,9 @@ class ApiProvider extends StatelessWidget {
               ),
               ChangeNotifierProvider<PurchaseService>(
                 create: (_) => PurchaseService(apiClient),
+              ),
+              ChangeNotifierProvider<MarketingService>(
+                create: (_) => MarketingService(apiClient),
               ),
             ],
             child: child,
@@ -112,4 +116,7 @@ extension ApiServiceContext on BuildContext {
 
   /// Get the purchase orders service
   PurchaseService get purchaseService => read<PurchaseService>();
+
+  /// Get the marketing section service
+  MarketingService get marketingService => read<MarketingService>();
 }

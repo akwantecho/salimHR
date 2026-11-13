@@ -2,8 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 /// [sales] is the shop-only «موظف مبيعات» account: it opens straight onto
-/// the products shop and sees nothing else.
-enum UserRole { manager, worker, specialist, reception, sales }
+/// the products shop and sees nothing else. [marketing] is the same for the
+/// marketing officer and the marketing section.
+enum UserRole { manager, worker, specialist, reception, sales, marketing }
 
 enum ProfileSubScreen {
   none,
@@ -44,6 +45,7 @@ class AppState extends ChangeNotifier {
     UserRole.specialist: 0,
     UserRole.reception: 0,
     UserRole.sales: 0,
+    UserRole.marketing: 0,
   };
 
   void setRole(UserRole value) {

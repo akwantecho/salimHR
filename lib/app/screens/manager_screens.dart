@@ -21,6 +21,7 @@ import 'ai_assistant_screen.dart';
 import 'daily_report_screen.dart';
 import 'expense_screens.dart';
 import 'manager_requests_screens.dart';
+import 'marketing/mk_home.dart';
 import 'purchase_screens.dart';
 import 'shop_screens.dart';
 import 'reception_screens.dart'
@@ -340,6 +341,13 @@ class _ManagerHomeScreenState extends State<ManagerHomeScreen> {
                       color: const Color(0xFF8B5CF6),
                       onTap: () => _push(const ManagerNotesScreen()),
                     ),
+                    if (user?.canSeeMarketing ?? false)
+                      _MgrLink(
+                        label: t('التسويق', 'Marketing'),
+                        icon: LineIconType.heart,
+                        color: const Color(0xFFF97316),
+                        onTap: () => _push(const MkHubScreen()),
+                      ),
                     _MgrLink(
                       label: t('التقارير اليومية', 'Daily Reports'),
                       icon: LineIconType.calendar,

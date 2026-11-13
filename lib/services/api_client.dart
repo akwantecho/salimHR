@@ -136,6 +136,21 @@ class ApiClient {
     );
   }
 
+  /// Any HTTP [method] (e.g. PATCH, or a verb chosen at runtime).
+  Future<Response<T>> request<T>(
+    String path, {
+    required String method,
+    dynamic data,
+    Map<String, dynamic>? queryParameters,
+  }) async {
+    return _dio.request<T>(
+      path,
+      data: data,
+      queryParameters: queryParameters,
+      options: Options(method: method),
+    );
+  }
+
   /// Get CSRF cookie for Sanctum authentication
   Future<void> getCsrfCookie() async {
     await Dio().get(ApiConfig.csrfCookieUrl);

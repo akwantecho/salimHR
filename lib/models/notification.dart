@@ -162,6 +162,22 @@ class AppNotification extends Equatable {
           rawType != 'maintenance_assigned' &&
           data?['maintenance_request_id'] != null);
 
+  /// The marketing record a notification points at: (kind, id) where kind
+  /// is post | budget | lead, or null. Push data values arrive as strings.
+  (String, int?)? get marketingTarget {
+    int? id(String k) => int.tryParse('${data?[k] ?? ''}');
+    switch (rawType) {
+      case 'marketing_post':
+        return ('post', id('marketing_post_id'));
+      case 'marketing_budget':
+        return ('budget', id('marketing_budget_id'));
+      case 'marketing_lead':
+      case 'marketing_lead_overdue':
+        return ('lead', id('marketing_lead_id'));
+    }
+    return null;
+  }
+
   /// Copy with read status updated
   AppNotification markAsRead() => AppNotification(
     id: id,

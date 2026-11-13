@@ -15,6 +15,9 @@ import 'i18n.dart';
 import 'screens/common_screens.dart';
 import 'screens/inventory_request_screen.dart';
 import 'screens/manager_screens.dart';
+import 'screens/marketing/mk_home.dart';
+import 'screens/marketing/mk_leads.dart';
+import 'screens/marketing/mk_posts.dart';
 import 'screens/reception_screens.dart';
 import 'screens/shop_screens.dart';
 import 'screens/specialist_requests.dart';
@@ -61,17 +64,33 @@ class RoleShell extends StatefulWidget {
   State<RoleShell> createState() => _RoleShellState();
 }
 
-class _RoleShellState extends State<RoleShell> {
+class _RoleShellState extends State<RoleShell> with WidgetsBindingObserver {
   bool _showAddPopup = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.notificationsService.fetchUnreadCount();
       // Admin-controlled app-open messages (announcement / update prompt).
       runAppMessageGate(context);
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Android keeps the app alive in the background, so "opening" it again is
+  /// usually a resume, not a fresh start — check the messages then too.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      runAppMessageGate(context);
+    }
   }
 
   UserRole get role => widget.role;
@@ -116,6 +135,13 @@ class _RoleShellState extends State<RoleShell> {
           BottomNavItem(label: t('المنتجات', 'Products'), icon: LineIconType.bookmark),
           BottomNavItem(label: t('ملفي', 'Profile'), icon: LineIconType.heart),
         ];
+      case UserRole.marketing:
+        return [
+          BottomNavItem(label: t('الرئيسية', 'Home'), icon: LineIconType.home),
+          BottomNavItem(label: t('التقويم', 'Calendar'), icon: LineIconType.calendar),
+          BottomNavItem(label: t('العملاء', 'Leads'), icon: LineIconType.chat),
+          BottomNavItem(label: t('ملفي', 'Profile'), icon: LineIconType.bookmark),
+        ];
     }
   }
 
@@ -154,6 +180,13 @@ class _RoleShellState extends State<RoleShell> {
           0 => const ShopHomeScreen(),
           1 => const ShopSalesScreen(),
           2 => const ShopProductsScreen(),
+          _ => const MoreScreen(),
+        };
+      case UserRole.marketing:
+        return switch (index) {
+          0 => const MkHomeScreen(embedded: true),
+          1 => const MkCalendarScreen(embedded: true),
+          2 => const MkLeadsScreen(embedded: true),
           _ => const MoreScreen(),
         };
     }
@@ -208,6 +241,13 @@ class _RoleShellState extends State<RoleShell> {
           t('أهلاً', 'Welcome'),
           t('الفواتير', 'Invoices'),
           t('المنتجات', 'Products'),
+          t('ملفي', 'Profile'),
+        ][index];
+      case UserRole.marketing:
+        return [
+          t('أهلاً', 'Welcome'),
+          t('تقويم المحتوى', 'Content calendar'),
+          t('العملاء المحتملون', 'Leads'),
           t('ملفي', 'Profile'),
         ][index];
     }

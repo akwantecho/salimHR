@@ -19,6 +19,9 @@ import '../app_state.dart';
 import '../i18n.dart';
 import '../ui/blocks.dart';
 import 'manager_requests_screens.dart';
+import 'marketing/mk_leads.dart';
+import 'marketing/mk_more.dart';
+import 'marketing/mk_posts.dart';
 
 class LoginScreen extends StatefulWidget {
   final ValueChanged<UserRole> onRoleSelected;
@@ -54,6 +57,10 @@ class _LoginScreenState extends State<LoginScreen> {
     // Shop-only sales account → straight to the products shop, nothing else.
     if (user.shopOnly) {
       return UserRole.sales;
+    }
+    // Marketing-only officer → straight to the marketing section.
+    if (user.marketingOnly) {
+      return UserRole.marketing;
     }
     // Admin/Manager role → manager view
     if (user.isManager || user.hasRole('Admin') || user.hasRole('Manager')) {
@@ -805,10 +812,30 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                   // A new inventory / maintenance request →
                                   // open its list, with the details and the
                                   // "تم الشراء" / "تمت الصيانة" button.
-                                  if (widget.role != UserRole.manager ||
-                                      !context.mounted) {
+                                  if (!context.mounted) return;
+                                  // Marketing post / budget / lead → open it
+                                  // (officer and admin alike).
+                                  final mk = notification.marketingTarget;
+                                  if (mk != null) {
+                                    final (kind, id) = mk;
+                                    final Widget? page = switch (kind) {
+                                      'post' when id != null =>
+                                        MkPostDetailScreen(postId: id),
+                                      'lead' when id != null =>
+                                        MkLeadDetailScreen(leadId: id),
+                                      'budget' => const MkBudgetScreen(),
+                                      _ => null,
+                                    };
+                                    if (page != null) {
+                                      Navigator.of(context).push(
+                                        PageRouteBuilder(
+                                          pageBuilder: (context, _, _) => page,
+                                        ),
+                                      );
+                                    }
                                     return;
                                   }
+                                  if (widget.role != UserRole.manager) return;
                                   final Widget? target =
                                       notification.isPendingInventoryRequest
                                           ? const ManagerInventoryRequestsScreen()
@@ -1522,8 +1549,8 @@ class MoreScreen extends StatelessWidget {
                 onTap: () => app.showProfileSub(ProfileSubScreen.editProfile),
               ),
               SizedBox(height: ds.spacing.sm),
-              // HR documents don't apply to the shop-only sales account.
-              if (role != UserRole.sales) ...[
+              // HR documents don't apply to the shop/marketing-only accounts.
+              if (role != UserRole.sales && role != UserRole.marketing) ...[
                 _ProfileMenuItem(
                   title: t('مستنداتي', 'My Documents'),
                   subtitle: t('البطاقات والشهادات', 'Cards & certificates'),
@@ -1626,6 +1653,8 @@ class MoreScreen extends StatelessWidget {
         return const Color(0xFF06B6D4); // Cyan
       case UserRole.sales:
         return const Color(0xFFEC4899); // Pink
+      case UserRole.marketing:
+        return const Color(0xFFF97316); // Orange
       default:
         return const Color(0xFF6366F1);
     }
@@ -1643,6 +1672,8 @@ class MoreScreen extends StatelessWidget {
         return isEn ? 'Reception' : 'استقبال';
       case UserRole.sales:
         return isEn ? 'Sales' : 'موظف مبيعات';
+      case UserRole.marketing:
+        return isEn ? 'Marketing' : 'مسؤول التسويق';
       default:
         return isEn ? 'Unset' : 'غير محدد';
     }

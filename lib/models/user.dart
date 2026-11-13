@@ -21,6 +21,10 @@ class User extends Equatable {
   /// A «موظف مبيعات» account limited to the products shop (`shop_only`).
   final bool shopOnly;
 
+  /// A marketing-officer account limited to the marketing section
+  /// (`marketing_only`).
+  final bool marketingOnly;
+
   const User({
     required this.id,
     required this.name,
@@ -38,6 +42,7 @@ class User extends Equatable {
     this.hireDate,
     this.avatarUrl,
     this.shopOnly = false,
+    this.marketingOnly = false,
   });
 
   /// Name matching the UI language ('ar' → Arabic name when available).
@@ -76,6 +81,12 @@ class User extends Equatable {
 
   /// Can price purchase orders and post them as expenses.
   bool get canManageAccounting => hasPermission('accounting.manage');
+
+  /// Can open the marketing section (content calendar + goals).
+  bool get canSeeMarketing =>
+      hasPermission('marketing.manage') ||
+      hasPermission('marketing.approve') ||
+      isAdmin;
 
   /// Check if user is an admin
   bool get isAdmin => hasRole('Admin');
@@ -134,6 +145,7 @@ class User extends Equatable {
       hireDate: parseDate(json['hire_date'] ?? json['joined_at']),
       avatarUrl: json['avatar_url'] as String?,
       shopOnly: json['shop_only'] == true,
+      marketingOnly: json['marketing_only'] == true,
     );
   }
 
@@ -147,6 +159,7 @@ class User extends Equatable {
     'clinic_id': clinicId,
     'employee_id': employeeId,
     'shop_only': shopOnly,
+    'marketing_only': marketingOnly,
   };
 
   @override

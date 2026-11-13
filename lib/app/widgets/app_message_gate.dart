@@ -17,11 +17,33 @@ const _kSkippedUpdate = 'update_skipped_code';
 const _defaultStoreUrl =
     'https://play.google.com/store/apps/details?id=com.akwan.salimerp';
 
-/// After login, fetch the admin-controlled app-open messages and show, in
-/// order: a blocking "must update" prompt, else a dismissible "update
-/// available" prompt, then a one-time announcement. Fails silent — a network
-/// error never blocks the app.
+/// True while the gate is running, so a resume during startup doesn't stack
+/// a second copy of the same dialog.
+bool _gateRunning = false;
+
+/// After login (and whenever the app comes back to the foreground), fetch
+/// the admin-controlled app-open messages and show, in order: a blocking
+/// "must update" prompt, else a dismissible "update available" prompt, then
+/// a one-time announcement. Fails silent — an error never blocks the app.
 Future<void> runAppMessageGate(BuildContext context) async {
+  if (_gateRunning) return;
+  _gateRunning = true;
+  try {
+    await _runGate(context);
+  } catch (e, st) {
+    debugPrint('App message gate failed: $e\n$st');
+  } finally {
+    _gateRunning = false;
+  }
+}
+
+/// What makes an announcement "the same one": its id plus its text, so
+/// editing the message in the panel shows it again even if the id field was
+/// left as is (or empty — the server then sends a fixed "announcement").
+String _noticeFingerprint(AppNotice n) =>
+    '${n.id}\u0000${n.title ?? ''}\u0000${n.message}';
+
+Future<void> _runGate(BuildContext context) async {
   final meta = await context.hrService.fetchAppMeta(
     lang: AppScope.of(context).locale.languageCode,
   );
@@ -62,10 +84,11 @@ Future<void> runAppMessageGate(BuildContext context) async {
   final notice = meta.notice;
   if (notice != null && context.mounted) {
     final dismissed = await _storage.read(key: _kDismissedNotice);
-    if (notice.dismissible && dismissed == notice.id) return;
+    final fingerprint = _noticeFingerprint(notice);
+    if (notice.dismissible && dismissed == fingerprint) return;
     if (!context.mounted) return;
     await _showNoticeDialog(context, notice);
-    await _storage.write(key: _kDismissedNotice, value: notice.id);
+    await _storage.write(key: _kDismissedNotice, value: fingerprint);
   }
 }
 
@@ -147,7 +170,7 @@ Future<void> _showMaintenanceDialog(BuildContext context, AppStatus status) {
           // Re-run the gate; if maintenance is over, this dialog is replaced.
           if (ctx.mounted) {
             Navigator.of(ctx).pop();
-            await runAppMessageGate(ctx);
+            await _runGate(ctx);
           }
         },
         secondaryLabel: null,
@@ -163,9 +186,13 @@ Future<void> _showNoticeDialog(BuildContext context, AppNotice notice) {
       barrierDismissible: notice.dismissible,
       barrierColor: const Color(0x99000000),
       transitionDuration: const Duration(milliseconds: 150),
+      // A non-dismissible announcement can't be closed by tapping outside or
+      // Back, and comes back on every launch — but its button always closes
+      // it. Only maintenance / force-update may lock the app.
       pageBuilder: (ctx, _, _) => _MessageCard(
         tone: _toneColor(notice.type),
-        force: !notice.dismissible,
+        force: false,
+        blockBack: !notice.dismissible,
         title: notice.title ?? tr(ctx, ar: 'إشعار', en: 'Notice'),
         message: notice.message,
         primaryLabel: notice.buttonLabel ?? tr(ctx, ar: 'حسناً', en: 'OK'),
@@ -186,9 +213,13 @@ class _MessageCard extends StatelessWidget {
   final Future<void> Function() onPrimary;
   final String? secondaryLabel;
 
+  /// Blocks Back without making the button stay open (see [force]).
+  final bool blockBack;
+
   const _MessageCard({
     required this.tone,
     required this.force,
+    this.blockBack = false,
     required this.title,
     required this.message,
     required this.primaryLabel,
@@ -251,6 +282,6 @@ class _MessageCard extends StatelessWidget {
     );
 
     // Block the Android back button when the dialog must not be dismissed.
-    return PopScope(canPop: !force, child: card);
+    return PopScope(canPop: !force && !blockBack, child: card);
   }
 }
