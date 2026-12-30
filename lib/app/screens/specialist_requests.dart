@@ -993,11 +993,17 @@ class _LeaveRequestScreenState extends State<LeaveRequestScreen> {
         MonthRangeCalendar(
           rangeStart: _startDate,
           rangeEnd: _endDate,
-          minDate: DateTime(
-            DateTime.now().year,
-            DateTime.now().month,
-            DateTime.now().day,
-          ),
+          // Leave approvers (Admin/Manager/HR) may record a forgotten leave on
+          // a past date; everyone else requests from today on.
+          minDate: (context.authService.currentUser
+                      ?.hasPermission('employee.leaves.approve') ??
+                  false)
+              ? null
+              : DateTime(
+                  DateTime.now().year,
+                  DateTime.now().month,
+                  DateTime.now().day,
+                ),
           accentColor: accent,
           onRangeChanged: (start, end) {
             setState(() {
